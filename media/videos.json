@@ -1,0 +1,70 @@
+{
+ "intro": {
+  "id": "intro",
+  "platform": "intro",
+  "src": "media/intro.mp4?v=1796165787",
+  "poster": "media/intro.jpg?v=1796165787"
+ },
+ "videos": [
+  {
+   "id": "ti-7515866358144322846",
+   "platform": "tiktok",
+   "url": "https://www.tiktok.com/@samurairamen1/video/7515866358144322846",
+   "views": 6800000,
+   "likes": 577800,
+   "comments": 2276,
+   "date": "20250614",
+   "caption": "",
+   "src": "media/ti-7515866358144322846.mp4",
+   "poster": "media/ti-7515866358144322846.jpg"
+  },
+  {
+   "id": "ti-7573433810168106270",
+   "platform": "tiktok",
+   "url": "https://www.tiktok.com/@samurairamen1/video/7573433810168106270",
+   "views": 2500000,
+   "likes": 271600,
+   "comments": 1141,
+   "date": "20251116",
+   "caption": "",
+   "src": "media/ti-7573433810168106270.mp4",
+   "poster": "media/ti-7573433810168106270.jpg"
+  },
+  {
+   "id": "ti-7670939360329485598",
+   "platform": "tiktok",
+   "url": "https://www.tiktok.com/@samurairamen1/video/7670939360329485598",
+   "views": 2400000,
+   "likes": 363200,
+   "comments": 2272,
+   "date": "20260806",
+   "caption": "How many L did I take",
+   "src": "media/ti-7670939360329485598.mp4",
+   "poster": "media/ti-7670939360329485598.jpg"
+  },
+  {
+   "id": "ti-7644884362298756382",
+   "platform": "tiktok",
+   "url": "https://www.tiktok.com/@samurairamen1/video/7644884362298756382",
+   "views": 1600000,
+   "likes": 144700,
+   "comments": 1965,
+   "date": "20260528",
+   "caption": "Day one",
+   "src": "media/ti-7644884362298756382.mp4",
+   "poster": "media/ti-7644884362298756382.jpg"
+  },
+  {
+   "id": "in-DfyKLDaqoeU",
+   "platform": "instagram",
+   "url": "https://www.instagram.com/reel/DfyKLDaqoeU/",
+   "views": 11000,
+   "likes": 548,
+   "comments": 14,
+   "date": "20261116",
+   "caption": "Split ends removed successfully",
+   "src": "media/in-DfyKLDaqoeU.mp4",
+   "poster": "media/in-DfyKLDaqoeU.jpg"
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+# Only the website itself goes to GitHub. raw/ (downloads), tools/ and data/ stay on this PC.
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/style.css
+!/app.js
+!/favicon.svg
+!/media/
