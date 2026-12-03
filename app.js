@@ -17,7 +17,10 @@
     instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>'
   };
   ICON.intro = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
-  const NAME = { tiktok: "TikTok", instagram: "Instagram", intro: "Intro" };
+  ICON.health = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"/></svg>';
+  ICON.swap = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16v4M17 18h4" stroke-linecap="round"/></svg>';
+  const NAME = { tiktok: "TikTok", instagram: "Instagram", intro: "Intro", health: "Health explainer", swap: "Background swap" };
+  const isPost = v => v.platform === "tiktok" || v.platform === "instagram";
 
   /* ---------------- opening: counter, small square, open up ---------------- */
   const loader = $("#loader"), pct = $("#pct");
@@ -144,25 +147,44 @@
   $$(".stat .num").forEach(n => statIO.observe(n));
 
   /* ---------------- video grid ---------------- */
-  // Order comes from tools/make_media.py: the intro (once recorded) is the big card,
-  // then the four most-watched TikToks beside it, then the split-ends talk.
-  const items = [...(window.INTRO ? [window.INTRO] : []), ...(window.VIDEOS || [])];
+  // Three separate rows with space between them, so the page never shows everything at once:
+  // 1. the intro (big card) with the background swaps and the talking reel beside it,
+  // 2. the health lesson excerpts (wide cards), 3. the most-watched TikToks.
+  const all = window.VIDEOS || [], of = (...kinds) => all.filter(v => kinds.includes(v.platform));
+  const topRow = [...(window.INTRO ? [window.INTRO] : []), ...of("swap"), ...of("instagram")];
+  const healthRow = of("health"), postRow = of("tiktok");
+  const items = [...topRow, ...healthRow, ...postRow];
   const grid = $("#grid");
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
   const cardHTML = (v, i) => {
     const isIntro = v.platform === "intro";
-    return `
-    <article class="card${isIntro ? " feature" : ""}" data-i="${i}" tabindex="0"
-             aria-label="${isIntro ? "Intro video. Play" : `${NAME[v.platform]} video, ${fmt(v.views)} views. Play`}">
-      <div class="card-media">
+    const label = isIntro ? "Intro video. Play"
+      : isPost(v) ? `${NAME[v.platform]} video, ${fmt(v.views)} views. Play`
+      : `${NAME[v.platform]}: ${v.title}. Play`;
+    const media = `
         <img src="${v.poster}" alt="">
-        <video muted loop playsinline preload="none" data-src="${v.src}"></video>
+        <video muted loop playsinline preload="none" data-src="${v.src}"></video>`;
+    if (v.wide) return `
+    <article class="card wide" data-i="${i}" tabindex="0" aria-label="${esc(label)}">
+      <div class="card-media">${media}
+        <span class="play-hint" aria-hidden="true">▶</span>
+      </div>
+      <div class="card-line">
+        <p class="title">${esc(v.title)}</p>
+        <p class="cap">${esc(v.caption)}</p>
+      </div>
+    </article>`;
+    return `
+    <article class="card${isIntro ? " feature" : ""}" data-i="${i}" tabindex="0" aria-label="${esc(label)}">
+      <div class="card-media">${media}
         <div class="card-top"><span class="chip">${ICON[v.platform]}${NAME[v.platform]}</span></div>
         <span class="play-hint" aria-hidden="true">▶</span>
         <div class="card-bottom">${isIntro
           ? `<p class="views">Meet Samurairamen</p><p class="cap">Watch with sound</p>`
-          : `<p class="views">${fmt(v.views)}<small>views</small></p>${v.caption ? `<p class="cap">${esc(v.caption)}</p>` : ""}`}
+          : isPost(v)
+          ? `<p class="views">${fmt(v.views)}<small>views</small></p>${v.caption ? `<p class="cap">${esc(v.caption)}</p>` : ""}`
+          : `<p class="title">${esc(v.title)}</p><p class="cap">${esc(v.caption)}</p>`}
         </div>
       </div>
     </article>`;
@@ -182,14 +204,26 @@
     <div class="more">
       <h3><span>More on</span><span class="outline">TikTok + Instagram</span></h3>
       <div class="more-foot">
-        <p>957 posts and counting. The rest of the glow-up is on there.</p>
+        <p>957 posts and counting. The rest of my work is on there.</p>
         <div class="more-links">
           <a class="pill pill-dark" href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener">TikTok <span class="arrow">↗</span></a>
           <a class="pill pill-red" href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener">Instagram <span class="arrow">↗</span></a>
         </div>
       </div>
     </div>`;
-  grid.innerHTML = (window.INTRO ? "" : placeholderHTML) + items.map(cardHTML).join("") + moreHTML;
+  const star = '<span class="mark"><svg><use href="#star"/></svg></span>';
+  const subhead = (title, note) => `
+    <div class="subhead">
+      <h3>${star}${title}</h3>
+      <p>${note}</p>
+    </div>`;
+  const row = (list, cls = "") => list.map(v => cardHTML(v, items.indexOf(v))).join("");
+  grid.innerHTML = `
+    <div class="grid">${(window.INTRO ? "" : placeholderHTML) + row(topRow)}</div>
+    ${subhead("Health explainers", "Excerpts from my course lessons on inflammation and hair growth.")}
+    <div class="grid three">${row(healthRow)}</div>
+    ${subhead("Most watched", "My two biggest TikToks.")}
+    <div class="grid">${row(postRow)}${moreHTML}</div>`;
 
   const cards = $$(".card[data-i]", grid);
   const startPreview = card => {
@@ -223,21 +257,31 @@
     current = i;
     const v = items[i];
     cards.forEach(stopPreview);
+    lb.classList.toggle("wide", !!v.wide);
     lbVideo.src = v.src;
     lbVideo.poster = v.poster;
     lbVideo.muted = false;
     lbVideo.play().catch(() => {});
     body.classList.add("lb-open");
     lb.setAttribute("aria-hidden", "false");
+    const chip = `<span class="chip" style="justify-self:start">${ICON[v.platform]}${NAME[v.platform]}</span>`;
     if (v.platform === "intro") {
-      lbInfo.innerHTML = `
-        <span class="chip" style="justify-self:start">${ICON.intro}Intro</span>
+      lbInfo.innerHTML = `${chip}
         <p class="lb-views">Meet Samurairamen<small>Beauty, health and hair creator</small></p>
         <a class="pill pill-red" style="justify-self:start" href="#contact" data-lb-close>Work with me <span class="arrow">↗</span></a>`;
       return;
     }
-    lbInfo.innerHTML = `
-      <span class="chip" style="justify-self:start">${ICON[v.platform]}${NAME[v.platform]}</span>
+    if (!isPost(v)) {            // health lesson excerpt or background swap
+      lbInfo.innerHTML = `${chip}
+        <p class="lb-title">${esc(v.title)}</p>
+        <p class="lb-cap">${esc(v.about)}</p>
+        <dl>${(v.facts || []).map(f => `<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join("")}</dl>
+        ${v.url
+          ? `<a class="pill pill-red" style="justify-self:start" href="${v.url}" target="_blank" rel="noopener">${esc(v.link)} <span class="arrow">↗</span></a>`
+          : `<a class="pill pill-red" style="justify-self:start" href="#contact" data-lb-close>Work with me <span class="arrow">↗</span></a>`}`;
+      return;
+    }
+    lbInfo.innerHTML = `${chip}
       <p class="lb-views">${fmt(v.views)}<small>views</small></p>
       ${v.caption ? `<p class="lb-cap">${esc(v.caption)}</p>` : ""}
       <dl>
@@ -246,8 +290,6 @@
         <dt>Posted</dt><dd>${month(v.date)}</dd>
       </dl>
       <a class="pill pill-red" style="justify-self:start" href="${v.url}" target="_blank" rel="noopener">Open on ${NAME[v.platform]} <span class="arrow">↗</span></a>`;
-    body.classList.add("lb-open");
-    lb.setAttribute("aria-hidden", "false");
   }
   function closeVideo() {
     body.classList.remove("lb-open");

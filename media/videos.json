@@ -7,52 +7,127 @@
  },
  "videos": [
   {
-   "id": "ti-7515866358144322846",
-   "platform": "tiktok",
-   "url": "https://www.tiktok.com/@samurairamen1/video/7515866358144322846",
-   "views": 6800000,
-   "likes": 577800,
-   "comments": 2276,
-   "date": "20250614",
-   "caption": "",
-   "src": "media/ti-7515866358144322846.mp4",
-   "poster": "media/ti-7515866358144322846.jpg"
+   "id": "health-diet",
+   "platform": "health",
+   "wide": true,
+   "title": "Diet and inflammation",
+   "caption": "Why the omega-6 to omega-3 ratio matters",
+   "about": "An excerpt from my lesson on diet and chronic inflammation: why the omega-6 to omega-3 ratio matters and what to cut back on.",
+   "facts": [
+    [
+     "From",
+     "My course on chronic inflammation"
+    ],
+    [
+     "Format",
+     "Talking explainer with motion graphics"
+    ]
+   ],
+   "url": "https://whop.com/samurairamen-clan/",
+   "link": "See my courses",
+   "src": "media/health-diet.mp4",
+   "poster": "media/health-diet.jpg"
   },
   {
-   "id": "ti-7573433810168106270",
-   "platform": "tiktok",
-   "url": "https://www.tiktok.com/@samurairamen1/video/7573433810168106270",
-   "views": 2500000,
-   "likes": 271600,
-   "comments": 1141,
-   "date": "20251116",
-   "caption": "",
-   "src": "media/ti-7573433810168106270.mp4",
-   "poster": "media/ti-7573433810168106270.jpg"
+   "id": "health-sleep",
+   "platform": "health",
+   "wide": true,
+   "title": "Sleep and stress",
+   "caption": "How sleep, stress and diet feed each other",
+   "about": "An excerpt from my lesson on sleep and chronic stress: how they keep the immune system switched on and lock into a loop with diet.",
+   "facts": [
+    [
+     "From",
+     "My course on chronic inflammation"
+    ],
+    [
+     "Format",
+     "Talking explainer with motion graphics"
+    ]
+   ],
+   "url": "https://whop.com/samurairamen-clan/",
+   "link": "See my courses",
+   "src": "media/health-sleep.mp4",
+   "poster": "media/health-sleep.jpg"
   },
   {
-   "id": "ti-7670939360329485598",
-   "platform": "tiktok",
-   "url": "https://www.tiktok.com/@samurairamen1/video/7670939360329485598",
-   "views": 2400000,
-   "likes": 363200,
-   "comments": 2272,
-   "date": "20260806",
-   "caption": "How many L did I take",
-   "src": "media/ti-7670939360329485598.mp4",
-   "poster": "media/ti-7670939360329485598.jpg"
+   "id": "health-minoxidil",
+   "platform": "health",
+   "wide": true,
+   "title": "Oral minoxidil",
+   "caption": "Shedding, timelines and my results at four months",
+   "about": "An excerpt from my hair growth lesson on minoxidil: the early shedding phase, how long results take and what four months looked like for me.",
+   "facts": [
+    [
+     "From",
+     "My course on hair growth"
+    ],
+    [
+     "Format",
+     "Voice-over explainer with motion graphics"
+    ]
+   ],
+   "url": "https://whop.com/samurairamen-clan/",
+   "link": "See my courses",
+   "src": "media/health-minoxidil.mp4",
+   "poster": "media/health-minoxidil.jpg"
   },
   {
-   "id": "ti-7644884362298756382",
-   "platform": "tiktok",
-   "url": "https://www.tiktok.com/@samurairamen1/video/7644884362298756382",
-   "views": 1600000,
-   "likes": 144700,
-   "comments": 1965,
-   "date": "20260528",
-   "caption": "Day one",
-   "src": "media/ti-7644884362298756382.mp4",
-   "poster": "media/ti-7644884362298756382.jpg"
+   "id": "swap-charles-bridge",
+   "platform": "swap",
+   "title": "Charles Bridge",
+   "caption": "Prague at sunset",
+   "about": "I filmed this on my phone, then replaced everything behind me with AI. The movement and framing are from the original take.",
+   "facts": [
+    [
+     "Place",
+     "Charles Bridge, Prague"
+    ],
+    [
+     "Made with",
+     "Higgsfield"
+    ]
+   ],
+   "src": "media/swap-charles-bridge.mp4",
+   "poster": "media/swap-charles-bridge.jpg"
+  },
+  {
+   "id": "swap-cyberpunk-rooftop",
+   "platform": "swap",
+   "title": "Cyberpunk rooftop",
+   "caption": "A neon megacity at sunrise",
+   "about": "I filmed this on my phone, then replaced everything behind me with AI. The movement and framing are from the original take.",
+   "facts": [
+    [
+     "Place",
+     "An invented megacity rooftop"
+    ],
+    [
+     "Made with",
+     "Higgsfield"
+    ]
+   ],
+   "src": "media/swap-cyberpunk-rooftop.mp4",
+   "poster": "media/swap-cyberpunk-rooftop.jpg"
+  },
+  {
+   "id": "swap-kimono-shrine",
+   "platform": "swap",
+   "title": "Kimono at the shrine",
+   "caption": "Fushimi Inari, Kyoto, at night",
+   "about": "I filmed this on my phone, then replaced everything behind me with AI. The movement and framing are from the original take.",
+   "facts": [
+    [
+     "Place",
+     "Fushimi Inari, Kyoto"
+    ],
+    [
+     "Made with",
+     "Higgsfield"
+    ]
+   ],
+   "src": "media/swap-kimono-shrine.mp4",
+   "poster": "media/swap-kimono-shrine.jpg"
   },
   {
    "id": "in-DfyKLDaqoeU",
@@ -65,6 +140,30 @@
    "caption": "Split ends removed successfully",
    "src": "media/in-DfyKLDaqoeU.mp4",
    "poster": "media/in-DfyKLDaqoeU.jpg"
+  },
+  {
+   "id": "ti-7515866358144322846",
+   "platform": "tiktok",
+   "url": "https://www.tiktok.com/@samurairamen1/video/7515866358144322846",
+   "views": 6800000,
+   "likes": 577800,
+   "comments": 2276,
+   "date": "20250614",
+   "caption": "",
+   "src": "media/ti-7515866358144322846.mp4",
+   "poster": "media/ti-7515866358144322846.jpg"
+  },
+  {
+   "id": "ti-7670939360329485598",
+   "platform": "tiktok",
+   "url": "https://www.tiktok.com/@samurairamen1/video/7670939360329485598",
+   "views": 2400000,
+   "likes": 363200,
+   "comments": 2272,
+   "date": "20260806",
+   "caption": "How many L did I take",
+   "src": "media/ti-7670939360329485598.mp4",
+   "poster": "media/ti-7670939360329485598.jpg"
   }
  ]
 }

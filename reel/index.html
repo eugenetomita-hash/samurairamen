@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Samurairamen | The reel</title>
+<meta name="description" content="Samurairamen: health explainers, hair and skin videos and AI background swaps. 79K followers on TikTok and Instagram.">
+<meta name="theme-color" content="#e8361e">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800;900&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="reel.css?v=9">
+<link rel="preload" href="../media/intro.jpg" as="image">
+</head>
+<body class="is-gate">
+
+<!-- The gate: one sentence on the colour field. The tap is also what lets the videos play with sound. -->
+<div class="gate" id="gate">
+  <div class="gate-field field"></div>
+  <button class="gate-main" id="enter" autofocus>
+    <span class="gate-line">I grew the hair, cleared the skin and filmed every awkward stage. <em>Your</em> brand is next.</span>
+    <span class="gate-tap br"><span class="for-touch">Tap</span><span class="for-mouse">Click</span> to press record</span>
+  </button>
+  <button class="gate-quiet br" id="enterQuiet">Enter without sound</button>
+</div>
+
+<header class="nav" id="nav">
+  <a class="logo" href="#work" aria-label="Samurairamen, back to the videos">Samurai°<br>Ramen</a>
+  <nav class="nav-links" aria-label="Sections">
+    <a class="br" href="#work">Work</a>
+    <a class="br" href="#about">About</a>
+    <a class="br" href="#numbers">Numbers</a>
+  </nav>
+  <div class="nav-right">
+    <button class="br" id="sound">Mute</button>
+    <button class="br only-small" id="indexBtn" aria-expanded="false" aria-controls="lists">Index</button>
+    <a class="br only-wide" href="#contact">Work with me</a>
+  </div>
+</header>
+
+<main>
+  <!-- The player: the lists are the menu, the screen is the video. -->
+  <section class="player" id="work" aria-label="My videos">
+    <div class="bg" id="bgA"></div>
+    <div class="bg" id="bgB"></div>
+    <div class="wash field"></div>
+
+    <div class="lists" id="lists"></div>
+
+    <div class="frame" id="frame">
+      <video id="vid" playsinline preload="auto"></video>
+    </div>
+
+    <div class="panel">
+      <dl class="facts" id="facts"></dl>
+      <p class="title" id="title" aria-live="polite"></p>
+      <p class="ctl">
+        <button class="br" id="back">Back</button>
+        <button class="br" id="next">Next</button>
+        <button class="br" id="full">Full screen</button>
+        <a class="br" id="more" target="_blank" rel="noopener" hidden></a>
+      </p>
+      <p class="tc" aria-hidden="true"><i class="rec"></i><span id="tc">00:00:00:00</span></p>
+    </div>
+  </section>
+
+  <div class="below field">
+    <section class="statement" id="about">
+      <div class="big-wrap">
+        <h2 class="big big-wide reveal">
+          <span class="ln" style="--i:0"><span>47 million</span><button class="win" data-swap="swap-cyberpunk-rooftop" aria-label="Play the background swap: Cyberpunk rooftop"><video muted loop playsinline preload="none" poster="../media/win-rooftop.jpg" src="../media/win-rooftop.mp4"></video></button></span>
+          <span class="ln" style="--i:1"><button class="win" data-swap="swap-paris" aria-label="Play the background swap: Eiffel Tower at night"><video muted loop playsinline preload="none" poster="../media/win-paris.jpg" src="../media/win-paris.mp4"></video></button><span>views, all</span></span>
+          <span class="ln" style="--i:2"><button class="win" data-swap="swap-charles-bridge" aria-label="Play the background swap: Charles Bridge"><video muted loop playsinline preload="none" poster="../media/win-bridge.jpg" src="../media/win-bridge.mp4"></video></button><span><em>organic</em></span><button class="win" data-swap="swap-kimono-shrine" aria-label="Play the background swap: Kimono at the shrine"><video muted loop playsinline preload="none" poster="../media/win-face.jpg" src="../media/win-face.mp4"></video></button></span>
+        </h2>
+        <!-- the same headline for phones: four lines, so the clips are big enough to tap -->
+        <h2 class="big big-narrow reveal">
+          <span class="ln" style="--i:0"><span>47</span><span>million</span></span>
+          <span class="ln" style="--i:1"><button class="win" data-swap="swap-cyberpunk-rooftop" aria-label="Play the background swap: Cyberpunk rooftop"><video muted loop playsinline preload="none" poster="../media/win-rooftop.jpg" src="../media/win-rooftop.mp4"></video></button><span>views,</span></span>
+          <span class="ln" style="--i:2"><button class="win" data-swap="swap-paris" aria-label="Play the background swap: Eiffel Tower at night"><video muted loop playsinline preload="none" poster="../media/win-paris.jpg" src="../media/win-paris.mp4"></video></button><span>all</span><button class="win" data-swap="swap-charles-bridge" aria-label="Play the background swap: Charles Bridge"><video muted loop playsinline preload="none" poster="../media/win-bridge.jpg" src="../media/win-bridge.mp4"></video></button></span>
+          <span class="ln" style="--i:3"><span><em>organic</em></span><button class="win" data-swap="swap-kimono-shrine" aria-label="Play the background swap: Kimono at the shrine"><video muted loop playsinline preload="none" poster="../media/win-face.jpg" src="../media/win-face.mp4"></video></button></span>
+        </h2>
+      </div>
+      <div class="about-row">
+        <div class="about">
+          <h3 class="br">How I grew it</h3>
+          <p>No ads and no paid promotion. Since June 2025 I have averaged nearly two TikToks a day, 992 in all, and eight of them have passed a million views. One story carries the account: my hair growing out from a buzzcut, with the skin and health habits behind it. I film on my phone and edit everything myself.</p>
+        </div>
+        <div class="about">
+          <h3 class="br">Brand work</h3>
+          <p>Based Bodyworks, September 2025 to April 2026. Over seven months I made 54 videos with their hair products, worked into the posts my audience already watched: routines, tutorials and hairstyle videos. Together they reached 433K views.</p>
+        </div>
+        <p class="socials">
+          <a class="br" href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener">TikTok</a>
+          <a class="br" href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener">Instagram</a>
+          <a class="br" href="https://whop.com/samurairamen-clan/" target="_blank" rel="noopener">The clan</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="numbers" id="numbers">
+      <ul class="nums reveal">
+        <li><b data-count="79" data-suffix="K">79K</b><small class="br">Followers, TikTok + Instagram</small></li>
+        <li><b data-count="4.5" data-suffix="M">4.5M</b><small class="br">Likes on TikTok</small></li>
+        <li><b data-count="288" data-suffix="K">288K</b><small class="br">Shares on TikTok</small></li>
+      </ul>
+
+      <div class="cta" id="contact">
+        <a class="go" href="mailto:tomitaeugene797@gmail.com"><em>Work</em> with me</a>
+        <div class="reach">
+          <a class="mail" href="mailto:tomitaeugene797@gmail.com">tomitaeugene797@gmail.com</a>
+          <p class="links">
+            <a class="br" href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener">TikTok</a>
+            <a class="br" href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener">Instagram</a>
+            <a class="br" href="https://whop.com/samurairamen-clan/" target="_blank" rel="noopener">The clan</a>
+          </p>
+        </div>
+      </div>
+
+      <p class="foot">
+        <a class="br" href="../">See the classic version</a>
+        <a class="br" href="#work">Back to top</a>
+      </p>
+    </section>
+  </div>
+</main>
+
+<!-- Page two's background swaps open here at full size -->
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Background swap" hidden>
+  <div class="viewer-bg" id="vBg"></div>
+  <div class="viewer-frame" id="vFrame"><video id="vv" playsinline loop></video></div>
+  <button class="viewer-close br" id="vClose">Close</button>
+  <div class="viewer-info">
+    <p class="viewer-chip">background swaps</p>
+    <p class="viewer-title" id="vTitle"></p>
+    <p class="viewer-note">I filmed this on my phone, then replaced everything behind me with AI. The movement and framing are from the original take.</p>
+    <dl class="facts" id="vFacts"></dl>
+    <p class="ctl">
+      <button class="br" id="vBack">Back</button>
+      <button class="br" id="vNext">Next</button>
+      <button class="br" id="vSound">Mute</button>
+    </p>
+  </div>
+</div>
+
+<script src="../media/videos.js?v=9"></script>
+<script src="reel.js?v=6"></script>
+</body>
+</html>
