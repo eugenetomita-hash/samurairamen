@@ -204,7 +204,7 @@
     <div class="more">
       <h3><span>More on</span><span class="outline">TikTok + Instagram</span></h3>
       <div class="more-foot">
-        <p>957 posts and counting. The rest of my work is on there.</p>
+        <p>992 posts and counting. The rest of my work is on there.</p>
         <div class="more-links">
           <a class="pill pill-dark" href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener">TikTok <span class="arrow">↗</span></a>
           <a class="pill pill-red" href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener">Instagram <span class="arrow">↗</span></a>

@@ -371,10 +371,11 @@ img, video { display: block; max-width: 100%; }
   font-size: clamp(20px, 2.6vw, 36px); font-weight: 500; letter-spacing: -.02em;
   border-bottom: 2px solid var(--red); padding-bottom: 4px;
 }
+.contact .offer { margin-top: 34px; max-width: 34em; font-size: 17px; line-height: 1.5; color: #cfcfcf; }
 .mail:hover .arrow { transform: translate(3px, -3px); }
 .links {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
-  margin-top: 90px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px 10px;
+  margin-top: 70px;
 }
 .disclose { margin-top: 18px; font-size: 12px; color: #8a8a8a; }
 .links a {
