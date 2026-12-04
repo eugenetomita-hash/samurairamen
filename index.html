@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samurairamen | Beauty, health and hair creator</title>
-<meta name="description" content="Samurairamen: beauty, health and hair creator on TikTok and Instagram. Glow-ups, hair growth and skin. 51K followers on TikTok, 28K on Instagram.">
+<meta name="description" content="Samurairamen: beauty, health and hair creator on TikTok and Instagram. Health explainers and videos on hair and skin. 47 million views, all organic.">
 <meta property="og:title" content="Samurairamen">
 <meta property="og:description" content="Beauty, health and hair creator on TikTok and Instagram.">
 <meta property="og:type" content="website">
@@ -12,142 +12,50 @@
 <meta property="og:image" content="https://eugenetomita-hash.github.io/samurairamen/media/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- the way in is lettered like Paris, the first world -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
-<link rel="preload" href="media/hero.mp4?v=5" as="video" type="video/mp4">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,500&family=Jost:wght@400&display=swap" rel="stylesheet">
+<style>
+/* The three worlds as one page: Paris, the rooftop, the shrine, in that order. Each world is its
+   own page in a frame (its own look, pointer and song, see ../paris, ../rooftop, ../shrine); this page is only the way
+   in and the travel between them (travel.js): the page opens black, a click lights Paris, and scrolling opens the next
+   world out of the one you are in. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+.world { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; visibility: hidden; transform-origin: 50% 50%; background: #000; }
+#w-paris { z-index: 1; } #w-rooftop { z-index: 2; } #w-shrine { z-index: 3; }
+/* what the journeys are drawn with, over the worlds: the red wall (Paris to the rooftop) and the twisting stair (the
+   rooftop to the shrine). Neither takes the pointer. */
+.fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; display: none; }
+#stair { z-index: 4; }                /* over the shrine's frame too: the stair's top face is left open there, and its rim covers the frame's edge */
+/* the way in: black, with the tower's two beams turning in it (travel.js paints it), and the one thing to do */
+#light { z-index: 6; display: block; background: #000; }
+.gate { position: fixed; inset: 0; z-index: 7; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .75em; padding: 0 6vw 8.5vh;
+  appearance: none; border: 0; background: none; color: #fbf4e4; text-align: center; text-shadow: 0 0 2px rgba(0, 0, 0, .95), 0 1px 14px rgba(0, 0, 0, .85); cursor: default; outline: 0; transition: opacity .35s ease; }
+.gate.ready { cursor: pointer; }
+.gate.gone { opacity: 0; pointer-events: none; }
+.gate-word { font: italic 500 clamp(21px, 1.9vw, 30px)/1.1 "Bodoni Moda", "Didot", "Bodoni MT", serif; letter-spacing: .01em; }
+.gate-note { font: 400 max(12px, .95vw)/1 "Jost", "Century Gothic", "Futura", sans-serif; letter-spacing: .05em; opacity: 0; transition: opacity .6s ease .2s; }
+.gate.ready .gate-note { opacity: .72; }
+.gate:focus-visible .gate-word { text-decoration: underline; text-underline-offset: .28em; text-decoration-thickness: 1px; }
+/* for whoever has no time for the worlds: the same portfolio as a plain page (it goes with the gate) */
+.plain { position: fixed; z-index: 8; top: max(14px, 1.5vw); right: max(16px, 2.4vw); padding: .7em 0 .45em; font: 400 max(12px, .95vw)/1 "Jost", "Century Gothic", "Futura", sans-serif; letter-spacing: .05em;
+  color: #fbf4e4; text-decoration: none; text-shadow: 0 0 2px rgba(0, 0, 0, .95), 0 1px 14px rgba(0, 0, 0, .85); opacity: .72;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: opacity .35s ease, background-size .3s; }
+.plain:hover, .plain:focus-visible { opacity: 1; background-size: 100% 1px; outline: 0; }
+.plain.gone { opacity: 0; pointer-events: none; }
+</style>
 </head>
-<body class="is-intro">
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
-</svg>
-
-<!-- Opening card: small text in the middle, a counter in the corner -->
-<div class="loader" id="loader" aria-hidden="true">
-  <div class="loader-text">
-    <p class="loader-title">Samurairamen</p>
-    <p class="loader-sub">Beauty, health and hair creator</p>
-  </div>
-  <p class="loader-pct"><span id="pct">0</span>%</p>
-</div>
-
-<!-- Menu -->
-<div class="menu" id="menu" aria-hidden="true">
-  <nav class="menu-links">
-    <a href="#intro" data-close><span>01</span>About</a>
-    <a href="#videos" data-close><span>02</span>Videos</a>
-    <a href="#contact" data-close><span>03</span>Work with me</a>
-  </nav>
-  <div class="menu-foot">
-    <a href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener">TikTok ↗</a>
-    <a href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener">Instagram ↗</a>
-    <a href="https://whop.com/samurairamen-clan/" target="_blank" rel="noopener">The clan ↗</a>
-  </div>
-</div>
-
-<header class="hero" id="top">
-  <div class="hero-frame" id="heroFrame">
-    <video class="hero-video" id="heroVideo" src="media/hero.mp4?v=5" poster="media/hero.jpg?v=5" muted loop playsinline preload="auto"></video>
-    <div class="hero-shade"></div>
-
-    <div class="hero-ui">
-      <div class="bar">
-        <button class="pill pill-dark" id="menuBtn" aria-expanded="false" aria-controls="menu">
-          <span class="burger"><i></i><i></i></span><span class="menu-label">Menu</span>
-        </button>
-        <a class="logo" href="#top" aria-label="Samurairamen, back to top">
-          <span>SAMURAI</span><span>RAMEN</span>
-        </a>
-        <a class="pill pill-red" href="#contact">Work with me <span class="arrow">↗</span></a>
-      </div>
-      <div class="meta">
-        <span>01 &nbsp;TikTok + Instagram</span>
-        <span>@samurairamen1 &nbsp;·&nbsp; @samurairamen2</span>
-        <span>79K followers</span>
-      </div>
-
-      <h1 class="headline" aria-label="Beauty, health and hair creator">
-        <span class="line"><span>Beauty, health</span></span>
-        <span class="line"><span>and hair</span></span>
-        <span class="line"><span class="outline">creator</span></span>
-      </h1>
-    </div>
-
-    <a class="seal" href="#intro" aria-label="Scroll to the introduction">
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <defs><path id="sealPath" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0"/></defs>
-        <text><textPath href="#sealPath">BEAUTY · HEALTH · HAIR · SAMURAIRAMEN ·</textPath></text>
-      </svg>
-      <b aria-hidden="true">↓</b>
-    </a>
-  </div>
-</header>
-
-<main>
-  <!-- Introduction -->
-  <section class="intro" id="intro">
-    <p class="kicker"><span class="mark"><svg><use href="#star"/></svg></span>About me</p>
-    <p class="ink" id="ink">I'm Samurairamen, a beauty, health and hair creator. I grew my hair out from a buzzcut on camera, cleared up my skin and took my followers through every awkward stage of the glow-up. Hair care, skin, health habits and a straight-faced sense of humor, all filmed on my phone and edited by me.</p>
-
-    <div class="stats">
-      <div class="stat"><p class="num" data-count="51.1" data-suffix="K">0</p><p>TikTok followers<br>@samurairamen1</p></div>
-      <div class="stat"><p class="num" data-count="4.5" data-suffix="M">0</p><p>likes on TikTok,<br>957 posts</p></div>
-      <div class="stat"><p class="num" data-count="28" data-suffix="K">0</p><p>Instagram followers<br>@samurairamen2</p></div>
-      <div class="stat"><p class="num" data-count="20.8" data-suffix="M">0</p><p>views on my twelve most-<br>watched TikTok videos</p></div>
-    </div>
-  </section>
-
-  <section class="statement">
-    <h2 class="big"><span>Two platforms</span><span class="outline">one mane</span></h2>
-    <div class="statement-side">
-      <p>Short-form for TikTok and Instagram Reels: health explainers, hair and skin, and AI background swaps, told with a straight face.</p>
-      <a class="pill pill-dark" href="#videos">See the videos <span class="arrow">↓</span></a>
-    </div>
-  </section>
-
-  <!-- Videos -->
-  <section class="videos" id="videos">
-    <div class="videos-head">
-      <h2 class="big small"><span>Selected</span><span class="outline">work</span></h2>
-      <p class="videos-note">Hover to play, click to watch with sound.</p>
-    </div>
-    <div id="grid"></div>
-    <p class="grid-note">View counts as of 30 November 2026.</p>
-  </section>
-
-  <!-- Contact -->
-  <section class="contact" id="contact">
-    <p class="kicker light"><span class="mark"><svg><use href="#star"/></svg></span>Brand deals, collabs, edits</p>
-    <h2 class="contact-big">Work with<br><span class="outline">me</span></h2>
-    <a class="mail" href="mailto:tomitaeugene797@gmail.com">tomitaeugene797@gmail.com <span class="arrow">↗</span></a>
-    <div class="links">
-      <a href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener"><span>TikTok</span><em>@samurairamen1</em><i>51.1K</i></a>
-      <a href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener"><span>Instagram</span><em>@samurairamen2</em><i>28K</i></a>
-      <a href="https://whop.com/samurairamen-clan/" target="_blank" rel="noopener"><span>The clan</span><em>whop.com/samurairamen-clan</em><i>↗</i></a>
-      <a href="https://www.amazon.com/shop/influencer-78899b52" target="_blank" rel="noopener sponsored"><span>Amazon</span><em>My skin and hair picks</em><i>↗</i></a>
-    </div>
-    <p class="disclose">As an Amazon Associate I earn from qualifying purchases.</p>
-    <footer class="foot">
-      <span>© 2026 Samurairamen</span>
-      <a href="#top">Back to top ↑</a>
-    </footer>
-  </section>
-</main>
-
-<!-- Video player -->
-<div class="lightbox" id="lightbox" aria-hidden="true" role="dialog" aria-label="Video player">
-  <button class="lb-close" id="lbClose" aria-label="Close">×</button>
-  <button class="lb-nav prev" id="lbPrev" aria-label="Previous video">←</button>
-  <div class="lb-body">
-    <video id="lbVideo" controls playsinline></video>
-    <aside class="lb-info" id="lbInfo"></aside>
-  </div>
-  <button class="lb-nav next" id="lbNext" aria-label="Next video">→</button>
-</div>
-
-<script src="media/videos.js?v=9"></script>
-<script src="app.js?v=6"></script>
+<body>
+<iframe class="world" id="w-paris" title="Paris at night" allow="autoplay"></iframe>
+<iframe class="world" id="w-rooftop" title="The cyberpunk rooftop" allow="autoplay"></iframe>
+<iframe class="world" id="w-shrine" title="The shrine" allow="autoplay"></iframe>
+<canvas class="fx" id="stair" aria-hidden="true"></canvas>
+<canvas class="fx" id="wall" aria-hidden="true"></canvas>
+<canvas class="fx" id="light" aria-hidden="true"></canvas>
+<button class="gate" id="gate" type="button" aria-label="Enter the portfolio"><span class="gate-word" id="gate-word">Loading Paris</span><span class="gate-note">Sound on</span></button>
+<a class="plain" id="plain" href="plain.html">Plain version</a>
+<script type="module" src="travel.js"></script>
 </body>
 </html>

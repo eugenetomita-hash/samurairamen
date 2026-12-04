@@ -1,0 +1,383 @@
+// MOCK-UP, local only. The Paris world: the opening one.
+// He stands still at the top of the Trocadero steps, cut out of the 3.4 s frame of the real swap clip. The place is the
+// approved wide Paris picture with the drawn figure taken out, in two RIGID flat pieces: the stone step he stands on
+// (lying flat) and everything beyond its edge (one upright picture, far off). Nothing bends. The pointer slides the
+// camera a hand's width and scrolling steps closer; because the pieces are at different distances they slide against
+// each other. Clicking him plays HIM: his own moves from the clip, cut out of every frame and steadied (the clip was
+// handheld). The clip's own Paris is not shown: the widening tool redrew the place, so the two would not line up.
+// His name and what he does are lettered on a third rigid sheet standing in the air BEHIND him, the way a magazine's
+// name runs behind its cover model: his arm and shoulder cover the ends of the words as the camera slides.
+// Pictures and clip come from ../make_paris.py and ../make_paris_layers.py.
+import * as THREE from "three";
+
+/* ------------------------------------------------------------------ the camera that took the picture */
+// Plate = the wide picture, 2752 x 1536 (stored larger). The horizon (700) is where the garden's long lines meet; the
+// lens is the phone's, at the size his frame has in the picture; the phone was held at chest height.
+const PW = 2752, PH = 1536, F = 1460, CX = PW / 2, CY = PH / 2, HORIZON = 700;
+const PITCH = Math.atan((HORIZON - CY) / F), SP = Math.sin(PITCH), CP = Math.cos(PITCH);
+const CAM_H = 1.23, FAR = 260;
+const HOME = new THREE.Vector3(0, CAM_H, 0);
+const dir = (px, py, v = new THREE.Vector3()) => { const x = (px - CX) / F, y = (CY - py) / F; return v.set(x, y * CP + SP, y * SP - CP); };
+const at = (px, py, z, v = new THREE.Vector3()) => { dir(px, py, v); return v.multiplyScalar(z / -v.z).add(HOME); };      // the point seen at that pixel, z metres in front
+const groundZ = (py) => { const y = (CY - py) / F, dy = y * CP + SP; return dy < -1e-4 ? (CAM_H / -dy) * (CP - y * SP) : FAR; };
+const onGround = (px, py, v) => at(px, py, groundZ(py), v);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
+
+/* ------------------------------------------------------------------ what is where in the picture (plate pixels) */
+const FOLD = 1326;                      // the stone step's far edge: below it the step (flat), above it the upright picture
+const FARZ = 14;                        // how far away that upright picture stands
+const HIM_ROW = 1690;                   // where his feet would meet the step, just below the picture's lower edge
+const TOWER = [1264, 88, 1550, 705];    // the lit tower on the plate: its lights twinkle
+const BEACON = [1403, 152];             // the lantern at its top, where the picture's two beams cross
+const WALK = .3;                        // metres a full scroll steps closer
+
+/* ------------------------------------------------------------------ renderer */
+const canvas = document.getElementById("world");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 600);
+camera.rotation.order = "YXZ";
+const ZOOM = 1.06;                      // a little tighter than the picture, so its edges never show
+function fit() {
+  const w = innerWidth, h = innerHeight, a = w / h;
+  renderer.setSize(w, h, false);
+  const tanV = a >= PW / PH ? (CX / F) / a : CY / F;      // make the picture cover the window
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tanV)); camera.zoom = ZOOM; camera.aspect = a; camera.updateProjectionMatrix();
+}
+addEventListener("resize", fit); fit();
+const loader = new THREE.TextureLoader();
+const load = (url) => new Promise((ok, no) => loader.load(url, (t) => { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); ok(t); }, undefined, () => no(new Error(url))));
+const flat = (o) => Object.assign(o, { transparent: true, depthTest: false, depthWrite: false });
+const ORDER = { lights: 1, cover: 1.5, step: 2, him: 4 };
+const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;       // no idle sway, no twinkling
+
+/* ------------------------------------------------------------------ the place: two rigid flat pieces */
+// one flat sheet: every point comes from point(px, py) and carries that pixel of the picture; it reaches a little past
+// the picture's sides (mirrored there)
+function sheet(nx, ny, y0, y1, point) {
+  const pos = [], uv = [], idx = [], v = new THREE.Vector3(), U0 = -.12, U1 = 1.12;
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const px = (U0 + (U1 - U0) * i / nx) * PW, py = y0 + (y1 - y0) * j / ny;
+    point(px, py, v); pos.push(v.x, v.y, v.z); uv.push(px / PW, 1 - py / PH);
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
+const CRISP = "-.65";                   // lean toward the full-size copy of the picture (it is drawn smaller than stored)
+const VERT = `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const farMat = new THREE.ShaderMaterial({
+  uniforms: { uMap: { value: black }, uFlash: { value: 0 } }, vertexShader: VERT,
+  fragmentShader: `uniform sampler2D uMap; uniform float uFlash; varying vec2 vUv;
+    void main() { vec3 c = texture2D(uMap, vUv, ${CRISP}).rgb; gl_FragColor = vec4(c * (1. + .5 * uFlash) + .05 * uFlash, 1.); }`,
+});
+const far = new THREE.Mesh(sheet(48, 48, -.22 * PH, 1.14 * PH, (px, py, v) => at(px, py, FARZ, v)), farMat); far.frustumCulled = false; scene.add(far);
+// the step: its own strip of the picture (from uTop down), solid from the fold
+const stepMat = new THREE.ShaderMaterial(flat({
+  uniforms: { uMap: { value: black }, uTop: { value: FOLD - 26 }, uFlash: { value: 0 } }, vertexShader: VERT,
+  fragmentShader: `uniform sampler2D uMap; uniform float uTop, uFlash; varying vec2 vUv;
+    void main() {
+      float py = (1. - vUv.y) * ${PH}.;
+      vec3 c = texture2D(uMap, vec2(vUv.x, 1. - (py - uTop) / (${PH}. - uTop)), ${CRISP}).rgb;
+      gl_FragColor = vec4(c * (1. + .5 * uFlash) + .05 * uFlash, smoothstep(${FOLD}. - 1.5, ${FOLD}. + 1.5, py));
+    }`,
+}));
+const step = new THREE.Mesh(sheet(64, 40, FOLD - 4, 1.14 * PH, (px, py, v) => onGround(px, py, v)), stepMat); step.frustumCulled = false; step.renderOrder = ORDER.step; scene.add(step);
+
+// the tower's lights twinkle: small points on the far picture, on its lit pixels only (found in the picture itself)
+let lights = null;
+function makeLights(img) {
+  const [x0, y0, x1, y1] = TOWER, kx = img.width / PW, ky = img.height / PH;
+  const c = document.createElement("canvas"); c.width = Math.round((x1 - x0) / 2); c.height = Math.round((y1 - y0) / 2);
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, x0 * kx, y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height).data, lit = [];
+  for (let i = 0; i < c.width * c.height; i++) if (d[i * 4] > 225 && d[i * 4 + 1] > 150 && d[i * 4 + 2] < 150) lit.push(i);
+  const N = Math.min(170, lit.length), pos = [], seed = [], v = new THREE.Vector3();
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < N; n++) { const i = lit[Math.floor(rnd() * lit.length)]; at(x0 + (i % c.width + rnd()) * 2, y0 + (Math.floor(i / c.width) + rnd()) * 2, FARZ - .05, v); pos.push(v.x, v.y, v.z); seed.push(rnd()); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("aSeed", new THREE.Float32BufferAttribute(seed, 1));
+  lights = new THREE.Points(geo, new THREE.ShaderMaterial(flat({
+    blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uSize: { value: 5 } },
+    vertexShader: `attribute float aSeed; uniform float uTime, uSize; varying float vOn;
+      void main() { vOn = pow(max(0., sin(uTime * (1.6 + 4.2 * aSeed) + aSeed * 41.)), 18.); gl_PointSize = uSize * (.6 + .9 * vOn); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `varying float vOn; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(1., .95, .78) * vOn * pow(max(0., 1. - d), 1.6), 1.); }`,
+  })));
+  lights.frustumCulled = false; lights.renderOrder = ORDER.lights; scene.add(lights);
+}
+
+/* ------------------------------------------------------------------ the cover: his name, lettered in the air behind him */
+// One upright rigid sheet. The first word ends at his raised arm and the second starts at his shoulder, so he covers
+// their ends; the smaller lines hang from the words' outer ends. It is drawn again whenever the window changes, at the
+// window's own sharpness, sized so the first word runs from the page's side margin to him.
+const COVER = { z: 6.5, base: 506, left: 1184, right: 1548, max: 216, margin: .024 };   // metres back; plate px: the name's baseline row, where word one ends and word two starts, the largest lettering
+const INK = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#fbf4e4";
+const FACE = { name: (px) => `600 ${px}px "Bodoni Moda", "Didot", "Bodoni MT", serif`, turn: (px) => `italic 500 ${px}px "Bodoni Moda", "Didot", "Bodoni MT", serif`, plain: (px) => `400 ${px}px "Jost", "Century Gothic", sans-serif` };
+const WORDS = { one: "SAMURAI\u00b0", two: "RAMEN", issue: "Portfolio 2026", what: "I plan, film and edit health explainers and videos on hair and skin.", reach: "47 million views, all organic.", open: "Open to social media and content roles." };
+const coverCanvas = document.createElement("canvas"), coverTex = new THREE.CanvasTexture(coverCanvas);
+coverTex.generateMipmaps = false; coverTex.minFilter = coverTex.magFilter = THREE.LinearFilter;
+const coverMat = new THREE.ShaderMaterial(flat({
+  uniforms: { uMap: { value: coverTex }, uInk: { value: new THREE.Color(INK) }, uShow: { value: 0 } }, vertexShader: VERT,
+  fragmentShader: `uniform sampler2D uMap; uniform vec3 uInk; uniform float uShow; varying vec2 vUv;
+    void main() { gl_FragColor = vec4(uInk, texture2D(uMap, vUv).a * uShow); }`,
+}));
+const cover = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), coverMat); cover.frustumCulled = false; cover.renderOrder = ORDER.cover; cover.visible = false; scene.add(cover);
+let wide = false;
+// the most even way to set a sentence in the fewest lines that fit the width
+function wrap(g, text, max) {
+  const words = text.split(" "), n = Math.min(words.length, Math.max(1, Math.ceil(g.measureText(text).width / max)));
+  let best = null;
+  const go = (start, left, lines) => {
+    if (left === 1) { const all = [...lines, words.slice(start).join(" ")], w = Math.max(...all.map((l) => g.measureText(l).width)); if (!best || w < best.w) best = { w, all }; return; }
+    for (let i = start + 1; i <= words.length - left + 1; i++) go(i, left - 1, [...lines, words.slice(start, i).join(" ")]);
+  };
+  go(0, n, []);
+  return best.all;
+}
+function layCover() {
+  const a = innerWidth / innerHeight;
+  wide = a >= .8 && innerWidth > 760;                    // narrower than that he fills the window and the page's own lettering takes over
+  document.body.classList.toggle("tall", !wide); cover.visible = wide;
+  if (!wide) return;
+  const half = Math.min(CX, CY * a) / ZOOM, XL = CX - half * (1 - 2 * COVER.margin), XR = CX + half * (1 - 2 * COVER.margin);   // what the window shows of the picture at rest, less the page's side margin
+  const u = innerWidth / (2 * half);                     // one pixel of the picture, on screen
+  const g = coverCanvas.getContext("2d");
+  const track = (px) => { if ("letterSpacing" in g) g.letterSpacing = `${(px * .012).toFixed(2)}px`; };
+  g.setTransform(1, 0, 0, 1, 0, 0); g.font = FACE.name(100); track(100);
+  const w1 = g.measureText(WORDS.one).width / 100, w2 = g.measureText(WORDS.two).width / 100, m = g.measureText("S");
+  const sz = Math.min(COVER.max, (COVER.left - XL) / w1, (XR - COVER.right) / w2), cap = sz * (m.actualBoundingBoxAscent || 70) / 100;
+  const x0 = COVER.left - w1 * sz, x1 = COVER.right + w2 * sz, pad = sz * .12;
+  // the smaller lines follow the name's size, but never drop under a readable size on screen
+  const iS = Math.max(sz * .2, 15 / u), pS = Math.max(sz * .158, 12.5 / u), rS = Math.max(sz * .27, 19 / u);
+  track(0);
+  g.font = FACE.plain(pS); const what = wrap(g, WORDS.what, Math.min(COVER.left - x0 - sz * .1, w1 * sz * .64));
+  g.font = FACE.turn(rS); const reach = wrap(g, WORDS.reach, Math.min(x1 - COVER.right - sz * .2, w2 * sz * .66));
+  g.font = FACE.turn(iS); const open = wrap(g, WORDS.open, w2 * sz * .98);      // over the second word, as the issue line is over the first
+  const whatY = (i) => COVER.base + sz * .14 + pS * (1.27 + 1.42 * i), reachY = (i) => COVER.base + sz * .13 + rS * (1.04 + 1.15 * i), issueY = COVER.base - cap - sz * .06 - iS * .55;
+  const openY = (i) => issueY - iS * 1.15 * (open.length - 1 - i);
+  const top = openY(0) - iS - pad, bottom = Math.max(whatY(what.length - 1) + pS * .4, reachY(reach.length - 1) + rS * .4) + pad, left = x0 - pad, right = x1 + pad;
+  const K = Math.min(u * renderer.getPixelRatio() * 1.15, 4096 / (right - left));      // canvas px per plate px: a little over one per screen px
+  coverCanvas.width = Math.ceil((right - left) * K); coverCanvas.height = Math.ceil((bottom - top) * K);
+  g.setTransform(K, 0, 0, K, -left * K, -top * K); g.clearRect(left, top, right - left, bottom - top);
+  g.fillStyle = "#fff"; g.textBaseline = "alphabetic";
+  g.font = FACE.name(sz); track(sz); g.textAlign = "left"; g.fillText(WORDS.one, x0, COVER.base); g.fillText(WORDS.two, COVER.right, COVER.base);
+  track(0);
+  g.font = FACE.turn(iS); g.fillText(WORDS.issue, x0 + sz * .02, issueY);
+  g.font = FACE.plain(pS); what.forEach((line, i) => g.fillText(line, x0 + sz * .02, whatY(i)));
+  g.font = FACE.turn(rS); g.textAlign = "right"; reach.forEach((line, i) => g.fillText(line, x1 - sz * .02, reachY(i)));
+  g.font = FACE.turn(iS); open.forEach((line, i) => g.fillText(line, x1 - sz * .02, openY(i)));
+  coverTex.dispose(); coverTex.needsUpdate = true;      // a new size needs a new texture: the old one cannot be resized
+  // the sheet itself: upright, COVER.z metres back, as large as those pixels are at the baseline's row
+  const yb = (CY - COVER.base) / F, k = COVER.z / (CP - yb * SP), mpp = k / F, Y = HOME.y + (yb * CP + SP) * k;
+  cover.scale.set((right - left) * mpp, (bottom - top) * mpp, 1);
+  cover.position.set(((left + right) / 2 - CX) * mpp, Y + (COVER.base - (top + bottom) / 2) * mpp, -COVER.z);
+}
+let coverTimer = 0;
+addEventListener("resize", () => { clearTimeout(coverTimer); coverTimer = setTimeout(layCover, 140); });
+
+/* ------------------------------------------------------------------ him: one flat upright card */
+// The card shows the still cut-out until his clip is ready, then the clip (paused on the same frame). The clip file
+// holds his colour on its left half and his cut-out on its right half.
+const clip = document.createElement("video");
+clip.src = "img/him.mp4"; clip.loop = false; clip.muted = clip.defaultMuted = true; clip.volume = 0; clip.playsInline = true; clip.preload = "auto";
+const clipTex = new THREE.VideoTexture(clip);
+let stillT = 3.417, clipReady = false, him = null, himAlpha = null, himPts = [];
+const park = () => { try { clip.currentTime = stillT + .001; } catch (e) { /* not loaded yet */ } };
+clip.addEventListener("loadeddata", park);
+clip.addEventListener("seeked", () => { clipTex.needsUpdate = true; clipReady = true; });
+const himMat = new THREE.ShaderMaterial(flat({
+  uniforms: { uStill: { value: black }, uClip: { value: black }, uLive: { value: 0 }, uFlash: { value: 0 } }, vertexShader: VERT,
+  fragmentShader: `uniform sampler2D uStill, uClip; uniform float uLive, uFlash; varying vec2 vUv;
+    void main() {
+      vec4 s = texture2D(uStill, vUv);
+      vec4 v = vec4(texture2D(uClip, vec2(vUv.x * .5, vUv.y)).rgb, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + vUv.x * .5, vUv.y)).g));
+      vec4 c = mix(s, v, uLive);
+      gl_FragColor = vec4(mix(c.rgb * (1. + 2.6 * uFlash) + .22 * uFlash, vec3(1., .97, .88), .5 * uFlash), c.a);      // the loop's flash burns him out for a few frames
+    }`,
+}));
+function makeHim(tex, L) {
+  const [a, b, c, d] = L.corners, z = groundZ(HIM_ROW), NX = 4, NY = 12, pos = [], uv = [], idx = [], v = new THREE.Vector3();   // box corners on the plate: top left, top right, bottom right, bottom left
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+    const s = i / NX, t = j / NY, px = (a[0] * (1 - s) + b[0] * s) * (1 - t) + (d[0] * (1 - s) + c[0] * s) * t, py = (a[1] * (1 - s) + b[1] * s) * (1 - t) + (d[1] * (1 - s) + c[1] * s) * t;
+    at(px, py, z, v); pos.push(v.x, v.y, v.z); uv.push(s, 1 - t);
+  }
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const p = j * (NX + 1) + i, q = p + 1, r = p + NX + 1, w = r + 1; idx.push(p, r, q, q, r, w); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  himMat.uniforms.uStill.value = tex;
+  him = new THREE.Mesh(g, himMat); him.frustumCulled = false; him.renderOrder = ORDER.him; scene.add(him);
+  const cv = document.createElement("canvas"); cv.width = tex.image.width; cv.height = tex.image.height;
+  const g2 = cv.getContext("2d", { willReadFrequently: true }); g2.drawImage(tex.image, 0, 0);
+  himAlpha = { w: cv.width, h: cv.height, d: g2.getImageData(0, 0, cv.width, cv.height).data };
+  // his own outline's box (not the card's), for the focus box: from the still's solid pixels
+  let u0 = 1, u1 = 0, v0 = 1, v1 = 0;
+  for (let y = 0; y < cv.height; y += 4) for (let x = 0; x < cv.width; x += 4) if (himAlpha.d[(y * cv.width + x) * 4 + 3] > 128) { u0 = Math.min(u0, x / cv.width); u1 = Math.max(u1, x / cv.width); v0 = Math.min(v0, y / cv.height); v1 = Math.max(v1, y / cv.height); }
+  const P = (s, t) => at((a[0] * (1 - s) + b[0] * s) * (1 - t) + (d[0] * (1 - s) + c[0] * s) * t, (a[1] * (1 - s) + b[1] * s) * (1 - t) + (d[1] * (1 - s) + c[1] * s) * t, z);
+  himPts = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)];
+}
+
+/* ------------------------------------------------------------------ state */
+const ui = { focus: document.getElementById("focus"), tc: document.getElementById("tc"), hint: document.getElementById("hint"), mute: document.getElementById("mute"), load: document.getElementById("load") };
+const focusLabel = ui.focus.querySelector("span");
+const S = {
+  mx: 0, my: 0, sx: 0, sy: 0, px: innerWidth / 2, py: innerHeight / 2, inside: false,
+  walk: 0, walkS: 0,                // scroll: 0 = where the phone stood, 1 = a step closer
+  hover: null, playing: false, live: 0, muted: false, used: false,
+  box: { x: innerWidth / 2 - 22, y: innerHeight / 2 - 22, w: 44, h: 44 },
+};
+const used = () => { if (!S.used) { S.used = true; ui.hint.classList.add("gone"); } };
+// Sound: this world's own song (his pick, 2026-12-03: "Amour plastique" from 0:13 on, going round); his clip is always
+// silent (he asked for that on the rooftop).
+const music = new Audio("sound/music.mp3"); music.loop = true; music.preload = "auto"; music.volume = 0;
+const MUSIC = { level: .22 };      // quiet, under the page. The three worlds' songs are set to sound equally loud: this file is the softest of the three (-13.5 LUFS), so its number is the highest
+let musicOn = false;
+function startMusic() {
+  if (musicOn || document.hidden || (HOST.embedded && !HOST.entered)) return;      // inside the travelling page: not before its way in has been clicked
+  music.muted = S.muted;
+  music.play().then(() => { musicOn = true; for (const type of ["pointerdown", "keydown"]) removeEventListener(type, startMusic, true); }).catch(() => {});   // refused until the first click, tap or key
+}
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, startMusic, true);
+document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else music.play().catch(() => {}); });
+function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = S.muted; }
+ui.mute.addEventListener("click", (e) => { e.stopPropagation(); S.muted = !S.muted; setSound(); if (HOST.onMute) HOST.onMute(S.muted); });
+/* The travelling page (../site) holds this world in a frame and drives it through this: asleep = another world is on
+   screen (nothing is drawn here and the song stops); gain = how much of the song is heard while the next world opens;
+   onMute = it is told when sound is switched off here, so the other worlds follow. Opened alone, the page ignores all of it. */
+const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null };
+function sound(dt) {
+  music.volume = clamp(damp(music.volume, musicOn && !HOST.asleep ? MUSIC.level * HOST.gain : 0, 1.6, dt));
+  if (!musicOn || document.hidden) return;
+  if (HOST.asleep) { if (music.volume < .004 && !music.paused) music.pause(); }
+  else if (music.paused) music.play().catch(() => {});
+}
+
+/* The loop. When his clip ends he does not jump back to its start: a camera flash goes off (he and the place go bright
+   for a few frames), and under it the clip returns to its first frame and plays on. */
+const FLASH = { rise: .05, fall: .38 };
+let flash = -1, flashCut = false;
+clip.addEventListener("ended", () => { if (S.playing) { flash = 0; flashCut = false; } });
+function play(on) {
+  if (on && !clipReady) return;
+  S.playing = on; used();
+  if (on) clip.play().catch(() => {});
+  else { clip.pause(); flash = -1; }
+}
+
+/* ------------------------------------------------------------------ pointer */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick() {
+  if (!S.inside || !him) return null;
+  ndc.set(S.px / innerWidth * 2 - 1, -(S.py / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObject(him)[0];
+  if (!hit || !hit.uv) return null;
+  if (S.playing) return "him";          // while he moves the still's outline no longer fits: anywhere on his card counts
+  const x = Math.floor(hit.uv.x * (himAlpha.w - 1)), y = Math.floor((1 - hit.uv.y) * (himAlpha.h - 1));
+  return himAlpha.d[(y * himAlpha.w + x) * 4 + 3] > 60 ? "him" : null;
+}
+canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = e.clientX / innerWidth * 2 - 1; S.my = e.clientY / innerHeight * 2 - 1; });
+canvas.addEventListener("pointerleave", () => { S.inside = false; });
+canvas.addEventListener("click", (e) => {
+  if (S.playing) return play(false);
+  S.px = e.clientX; S.py = e.clientY; S.inside = true;      // a tap gives no pointer move first: pick where the click itself landed
+  if (pick() === "him") play(true);
+});
+addEventListener("wheel", (e) => { if (HOST.embedded) return; S.walk = clamp(S.walk + e.deltaY * .0011); used(); }, { passive: true });      // in the travelling page the wheel travels
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && S.playing) play(false);
+  else if ((e.key === " " || e.key === "Enter") && !(e.target instanceof HTMLElement && e.target.closest("button, a"))) { e.preventDefault(); play(!S.playing); }
+});
+
+/* ------------------------------------------------------------------ every frame */
+const _p = new THREE.Vector3();
+function boxOf(points, pad = 0) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of points) { _p.copy(p).project(camera); const x = (_p.x + 1) / 2 * innerWidth, y = (1 - _p.y) / 2 * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  x0 = Math.max(x0 - pad, 10); y0 = Math.max(y0 - pad, 10); x1 = Math.min(x1 + pad, innerWidth - 10); y1 = Math.min(y1 + pad, innerHeight - 10);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+const tcText = (t) => { const f = Math.floor(t * 24); const p = (n) => String(n).padStart(2, "0"); return `${p(Math.floor(f / 86400))}:${p(Math.floor(f / 1440) % 60)}:${p(Math.floor(f / 24) % 60)}:${p(f % 24)}`; };
+const ease = (t) => t * t * (3 - 2 * t);
+const clock = new THREE.Clock();
+let T = 0;
+function frame() {
+  const dt = Math.min(clock.getDelta(), .05);
+  sound(dt);
+  if (HOST.asleep) return requestAnimationFrame(frame);      // another world is on screen
+  T += dt;
+
+  // --- the camera: the pointer slides it a hand's width, scrolling steps it closer; it keeps looking at the same spot
+  S.sx = damp(S.sx, S.mx, 3.2, dt); S.sy = damp(S.sy, S.my, 3.2, dt); S.walkS = damp(S.walkS, S.walk, 3, dt);
+  const w = ease(S.walkS);
+  const sway = CALM ? 0 : 1;
+  const ox = S.sx * .13 + Math.sin(T * .41) * .012 * sway, oy = -S.sy * .045 + Math.sin(T * .33 + 1) * .005 * sway + w * .015;
+  camera.position.set(ox, CAM_H + oy, -w * WALK);
+  camera.rotation.set(PITCH - oy / 5 + w * .012, ox / 5, 0);
+  camera.updateMatrixWorld();
+  cover.position.z = -COVER.z - w * WALK;       // the lettering keeps its distance as you step closer: he grows in front of it, it does not
+
+  // --- him: the still until the clip is ready, then the clip (parked on the still's frame while he is not playing)
+  S.live = clipReady ? 1 : 0;
+  himMat.uniforms.uLive.value = S.live;
+  if (!S.playing && clipReady && Math.abs(clip.currentTime - stillT) > .05 && !clip.seeking) park();
+  let fl = 0;
+  if (flash >= 0) {
+    flash += dt;
+    if (!flashCut && flash >= FLASH.rise) { flashCut = true; clip.currentTime = 0; clip.play().catch(() => {}); }
+    fl = flash < FLASH.rise ? flash / FLASH.rise : Math.exp(-(flash - FLASH.rise) / (FLASH.fall / 3));
+    if (flash > FLASH.rise + FLASH.fall * 2) { flash = -1; fl = 0; }
+  }
+  himMat.uniforms.uFlash.value = fl; farMat.uniforms.uFlash.value = stepMat.uniforms.uFlash.value = fl * .55;
+  coverMat.uniforms.uShow.value = damp(coverMat.uniforms.uShow.value, .96, 2.2, dt);
+  if (lights) { lights.material.uniforms.uTime.value = CALM ? 0 : T; lights.material.uniforms.uSize.value = 4.2 * renderer.getPixelRatio() * innerHeight / 810; }
+
+  // --- what the pointer is on
+  S.hover = pick();
+
+  // --- the focus box: small at the pointer, opening round him
+  let target = { x: S.px - 22, y: S.py - 22, w: 44, h: 44 }, text = "", rate = 26;
+  if (S.playing) { target = boxOf(himPts, 22); text = "Stop"; rate = 9; }
+  else if (S.hover === "him") { target = boxOf(himPts, 14); text = "Play"; rate = 11; }
+  const b = S.box; for (const key of ["x", "y", "w", "h"]) b[key] = damp(b[key], target[key], rate, dt);
+  ui.focus.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px)`; ui.focus.style.width = `${b.w.toFixed(1)}px`; ui.focus.style.height = `${b.h.toFixed(1)}px`;
+  if (focusLabel.textContent !== text) focusLabel.textContent = text;
+  ui.focus.classList.toggle("lock", !!text);
+  const tight = b.y < innerHeight * .12, roomUnder = b.y + b.h < innerHeight - 64;
+  ui.focus.classList.toggle("under", tight && roomUnder); ui.focus.classList.toggle("in", tight && !roomUnder);
+  ui.focus.style.visibility = S.inside || S.playing ? "visible" : "hidden";
+  document.body.classList.toggle("aim", !!S.hover || S.playing);
+  document.body.classList.toggle("playing", S.playing);
+  ui.tc.textContent = tcText(S.playing ? clip.currentTime : T);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------------ start */
+(async () => {
+  try {
+    const L = await (await fetch("img/layers.json")).json();
+    stillT = L.still_time;
+    const [farTex, stepTex, himTex] = await Promise.all([load("img/far.jpg"), load("img/floor.jpg"), load("img/him.png")]);
+    for (const t of [farTex, stepTex]) { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true; }
+    himTex.generateMipmaps = false; himTex.minFilter = THREE.LinearFilter; himTex.needsUpdate = true;
+    farMat.uniforms.uMap.value = farTex; stepMat.uniforms.uMap.value = stepTex; stepMat.uniforms.uTop.value = L.floor_top;
+    himMat.uniforms.uClip.value = clipTex;
+    makeHim(himTex, L); makeLights(farTex.image);
+    await Promise.all([FACE.name(120), FACE.turn(40), FACE.plain(32)].map((f) => document.fonts.load(f, "Samurai\u00b0 Ramen 2026").catch(() => {})));   // the cover is drawn with the page's lettering
+    layCover();
+    clip.load(); setSound(); startMusic();
+    document.body.classList.add("ready");
+    requestAnimationFrame(frame);
+  } catch (err) {
+    ui.load.classList.add("failed"); ui.load.textContent = `Paris did not load (${err.message}). Open this page through the local preview, not as a file.`;
+    console.error(err);
+  }
+})();
+// where the tower's lantern is on the page right now, in CSS pixels (the travelling page's opening starts from it)
+const beaconV = new THREE.Vector3();
+const beacon = () => { camera.updateMatrixWorld(); at(BEACON[0], BEACON[1], FARZ, beaconV).project(camera); return [(beaconV.x + 1) / 2 * innerWidth, (1 - beaconV.y) / 2 * innerHeight]; };
+window.__world = { S, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, him: () => him, himPts: () => himPts,
+  HOST, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); } };   // for checking in the console

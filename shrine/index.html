@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" data-world="shrine">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samurairamen | The shrine</title>
+<meta name="robots" content="noindex">
+<!-- this world's lettering and look (theme.css); another world brings its own two lines here -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* The closing world of the Three.js version: he stands still, the world moves.
+   Pictures and his clip come from ../make_shrine.py and ../make_shrine_layers.py. Only what every world shares is
+   here: what is on the page and how it behaves. How it looks (lettering, colours, pointer, focus box, where each block
+   sits) is the world's own theme file, picked by <html data-world>. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #000; }
+body { color: #fff; font-family: system-ui, sans-serif; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; }
+ul { list-style: none; }
+button { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+h1, h2 { font: inherit; }
+
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.1s ease; touch-action: none; }
+body.ready #world { opacity: 1; }
+body.aim #world { cursor: pointer; }
+
+.ui { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.1s ease .3s; }
+body.ready .ui { opacity: 1; }
+.ui > * { transition: opacity .5s ease; }
+.right :is(button, a), .links a, .contact a { pointer-events: auto; }
+.contact a { user-select: text; }
+.hint.gone { opacity: 0; }
+/* on a wide window his name is lettered on the gate's posts (world.js); the page keeps it for screen readers, and
+   shows it itself when the window is tall (body.tall) */
+body:not(.tall) .logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* the focus box: a small frame at the pointer that opens round whatever can be played (class "lock" while it holds something) */
+.focus { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
+body.ready .focus { opacity: 1; }
+.focus b { position: absolute; }
+.focus b:nth-child(1) { left: 0; top: 0; } .focus b:nth-child(2) { right: 0; top: 0; }
+.focus b:nth-child(3) { left: 0; bottom: 0; } .focus b:nth-child(4) { right: 0; bottom: 0; }
+.focus span { position: absolute; left: 0; bottom: 100%; white-space: nowrap; }
+.focus.under span { bottom: auto; top: 100%; }         /* no room above the box: the label goes under it */
+.focus.in span { bottom: 0; left: 30px; }              /* no room under it either: inside, at its foot */
+
+.load { position: fixed; inset: 0; display: grid; place-items: center; transition: opacity .6s; pointer-events: none; }
+body.ready .load { opacity: 0; }
+.load.failed { padding: 0 8vw; text-align: center; line-height: 1.4; }
+@media (max-width: 760px) { .links, .hint { display: none !important; } }   /* whatever the theme lays them out as */
+</style>
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="world" aria-label="A shrine in Kyoto at night: a tall vermilion gate, the lit shrine building behind it. I stand still under the gate in a black kimono; the place moves with the pointer."></canvas>
+
+<div class="ui">
+  <div class="bar">
+    <h1 class="logo">Samurai° Ramen</h1>
+    <nav class="links"><a href="../rooftop/index.html">Work</a><span class="on">About</span><span>Numbers</span></nav>
+  </div>
+  <div class="right"><button id="mute" type="button">Mute</button><a class="cta" href="mailto:tomitaeugene797@gmail.com">Work with me</a></div>
+  <div class="foot">
+    <section class="about">
+      <h2>How I grew it</h2>
+      <p>No ads and no paid promotion. Since June 2025 I have averaged nearly two TikToks a day, 992 in all, and eight of them have passed a million views.</p>
+    </section>
+    <section class="contact">
+      <h2>Work with me</h2>
+      <p class="offer">I plan, film and edit short-form video and run the accounts it goes on. I am open to social media and content roles in the Los Angeles area, or remote.</p>
+      <a class="mail" href="mailto:tomitaeugene797@gmail.com">tomitaeugene797@gmail.com</a>
+      <nav class="more" aria-label="My résumé and accounts">
+        <a href="../resume/Eugene_Tomita_Resume.pdf" target="_blank" rel="noopener">Résumé</a>
+        <a href="https://www.linkedin.com/in/eugene-tomita-36aa87391" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener">TikTok</a>
+        <a href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener">Instagram</a>
+      </nav>
+    </section>
+  </div>
+  <div class="hint" id="hint">
+    <p>Move to look around</p>
+    <p>Scroll to step closer</p>
+    <p>Click me to play the swap</p>
+  </div>
+  <p class="tc"><i class="rec"></i><span id="tc">00:00:00:00</span></p>
+</div>
+
+<div class="focus" id="focus"><b></b><b></b><b></b><b></b><span></span></div>
+<p class="load" id="load"><span>Loading the shrine</span></p>
+
+<script type="module" src="world.js"></script>
+</body>
+</html>

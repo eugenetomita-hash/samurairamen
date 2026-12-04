@@ -1,0 +1,77 @@
+/* The Paris world's own look: the cover of a fashion magazine, at night. His name runs across the sky behind him in a
+   Didone, as a magazine's name runs behind its cover model (that lettering is drawn inside the picture by world.js,
+   from the --paper colour and the two families named here). Everything on the page itself is small, quiet and the
+   same warm white; tower gold is kept for whatever is live: the thing pointed at, the thing playing.
+   Another world brings its own file under its own data-world name; nothing here reaches it. */
+html[data-world="paris"] {
+  --paper: #fbf4e4;                    /* the lettering: a cover's white under street light */
+  --gold: #ffc45c;                     /* the lit tower: whatever is live */
+  --night: 8, 14, 44;                  /* the sky's blue-black, as r, g, b: the shade behind small lettering */
+  --s: max(13px, 1.04vw);
+  --m: 2.4vw;                          /* the page's side margin (world.js keeps the name's first letter on it) */
+  --edge: 0 0 2px rgba(var(--night), .95), 0 1px 12px rgba(var(--night), .75);
+  --display: "Bodoni Moda", "Didot", "Bodoni MT", serif;
+
+  /* the pointer: a four-point glint, white at rest, gold over him */
+  --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M13 1.5C13.9 9 17 12.1 24.5 13 17 13.9 13.9 17 13 24.5 12.1 17 9 13.9 1.5 13 9 12.1 12.1 9 13 1.5Z' fill='%23fbf4e4' stroke='%23080e2c' stroke-opacity='.85' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") 13 13, default;
+  --cursor-live: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M13 1.5C13.9 9 17 12.1 24.5 13 17 13.9 13.9 17 13 24.5 12.1 17 9 13.9 1.5 13 9 12.1 12.1 9 13 1.5Z' fill='%23ffc45c' stroke='%23080e2c' stroke-opacity='.85' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") 13 13, pointer;
+  cursor: var(--cursor);
+
+  & body { font-family: "Jost", "Century Gothic", "Futura", sans-serif; font-weight: 500; font-size: var(--s); letter-spacing: .025em; color: var(--paper); text-shadow: var(--edge); }
+  & #world { cursor: var(--cursor); }
+  & button, & .links a, & .social a, & body.aim #world { cursor: var(--cursor-live); }
+  & :is(button, a):focus-visible { outline: 1px solid var(--gold); outline-offset: 5px; }
+
+  /* ---------------------------------------------------------------- the top: a little shade, the pages on the left, the two buttons on the right */
+  & .ui::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 7vw; background: linear-gradient(rgba(var(--night), .55), rgba(var(--night), 0)); }
+  & .ui > * { position: absolute; }
+  & .bar { left: var(--m); top: 1.75vw; display: flex; align-items: baseline; gap: 2.4vw; }
+  & .links { display: flex; gap: 2.2vw; }
+  & :is(.links, .social) a { padding-bottom: .3em; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: color .2s, background-size .3s; }
+  & :is(.links, .social) a:hover { color: var(--gold); background-size: 100% 1px; }
+  & .right { right: var(--m); top: 1.15vw; display: flex; align-items: center; gap: 1.7vw; }
+  & .right button { padding: .6em 0; transition: color .2s; }
+  & .right button:hover { color: var(--gold); }
+  & .cta { padding: .68em 1.3em .64em; border: 1px solid currentColor; box-shadow: 0 0 12px rgba(var(--night), .5), inset 0 0 12px rgba(var(--night), .35); }
+
+  /* ---------------------------------------------------------------- the bottom: how to move on the left, the clock on the right */
+  & .hint { left: var(--m); bottom: 1.9vw; display: grid; gap: .55em; font-weight: 400; }
+  & .tc { right: var(--m); bottom: 1.85vw; display: flex; align-items: center; gap: .65em; font-size: 1.18em; letter-spacing: .05em; font-variant-numeric: tabular-nums; }
+  & .rec { width: .5em; height: .5em; border: 1px solid var(--paper); border-radius: 50%; transition: background .2s, border-color .2s, box-shadow .2s; }
+  & body.playing .rec { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 .7em rgba(255, 196, 92, .9); }
+  /* my two accounts, over the clock: the small print in the corner of a cover, where the numbers can be checked */
+  & .social { right: var(--m); bottom: calc(1.85vw + 2.7em); display: grid; gap: .75em; justify-items: end; font-weight: 400; }
+  & .social b { margin-right: .55em; font-weight: 500; }
+
+  /* ---------------------------------------------------------------- the focus box: hairline corners at the pointer, gold once it holds him */
+  & .focus b { width: 9px; height: 9px; border: 0 solid var(--paper); filter: drop-shadow(0 0 2px rgba(var(--night), .9)); transition: width .25s, height .25s, border-color .2s; }
+  & .focus b:nth-child(1) { border-width: 1px 0 0 1px; } & .focus b:nth-child(2) { border-width: 1px 1px 0 0; }
+  & .focus b:nth-child(3) { border-width: 0 0 1px 1px; } & .focus b:nth-child(4) { border-width: 0 1px 1px 0; }
+  & .focus.lock b { width: 18px; height: 18px; border-color: var(--gold); }
+  & .focus span { margin-bottom: .45em; font-family: var(--display); font-style: italic; font-weight: 500; font-size: 1.55em; letter-spacing: .01em; color: var(--gold); }
+  & .focus span:empty { display: none; }
+  & .focus.under span { margin: .45em 0 0; }
+  & .focus.in span { margin: 0 0 12px 2px; }
+
+  & .load { font-family: var(--display); font-style: italic; font-size: 1.5em; letter-spacing: .01em; }
+  & .load.failed { font-family: inherit; font-style: normal; font-size: 1em; }
+
+  /* ---------------------------------------------------------------- a tall window: he fills it, so the name and lines are set on the page */
+  & body.tall .logo { font-family: var(--display); font-weight: 600; font-size: max(21px, 2vw); letter-spacing: .03em; text-transform: uppercase; }
+  & body.tall .hint { display: none; }
+  & body.tall .copy { left: var(--m); bottom: calc(2.2vw + 2.9em); max-width: min(30em, 80vw); display: grid; gap: .5em; line-height: 1.35; }
+  & body.tall .issue, & body.tall .reach { font-family: var(--display); font-style: italic; font-size: 1.4em; letter-spacing: .01em; }
+  & body.tall :is(.what, .open) { font-weight: 400; }
+  & body.tall .social { right: auto; left: var(--m); bottom: 2.2vw; display: flex; gap: 1.5em; }
+
+  @media (max-width: 760px) {
+    --m: 16px;
+    & .ui::before { height: 90px; }
+    & .bar { top: 16px; } & .right { top: 9px; } & .cta { display: none; }
+    & .tc { bottom: auto; top: 56px; font-size: 15px; }
+    & body.tall .logo { font-size: 18px; }          /* stays clear of the tower's tip */
+    & body.tall .copy { bottom: calc(22px + 2.9em); }
+    & body.tall .social { bottom: 12px; gap: 1.2em; }
+    & body.tall .social a { padding: .8em 0 .5em; }          /* room for a thumb */
+  }
+}

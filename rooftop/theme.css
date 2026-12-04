@@ -1,0 +1,106 @@
+/* The rooftop world's own look: a neon heads-up display. Red lines and red lettering; cyan for whatever is live
+   (numbers, the thing pointed at, the thing playing).
+   Everything that gives this world its look is in this one file: the lettering, the panels, the pointer, the focus
+   box, where each block sits, and (through the --frame-* values, which world.js reads) the frames round the videos
+   hanging in the picture. Another world brings its own file under its own data-world name; nothing here reaches it. */
+html[data-world="rooftop"] {
+  --line: #ff4a52;
+  --live: #5cf0ff;
+  --ink: 7, 10, 28;                    /* the panels' navy-black, as r, g, b */
+  --s: max(12px, 1.02vw);
+  --edge: 0 0 2px rgba(4, 4, 12, .95), 0 1px 4px rgba(4, 4, 12, .75);      /* a dark edge, so thin lettering reads over the bright sky */
+  --line-glow: 0 0 .6em rgba(255, 50, 64, .75);
+  --live-glow: 0 0 .6em rgba(50, 215, 255, .7);
+
+  /* the frames round the videos in the picture (metres; read by world.js) */
+  --frame-line: #ff4a52;               /* the outline at rest */
+  --frame-live: #5cf0ff;               /* the outline when pointed at or open, and the corner piece */
+  --frame-round: 0;                    /* square corners */
+  --frame-cut: .05;                    /* the bottom right corner is cut off */
+  --frame-rim: .0045;                  /* the outline's width */
+  --frame-glow: .013;                  /* how far its light reaches */
+  --frame-bar: .011;                   /* the bar down the left side (always the live colour) */
+  --rush-near: #5cf0ff;                /* the loop's afterimages: the newest one, nearest him */
+  --rush-far: #34ff86;                 /* the oldest one, furthest behind him */
+
+  /* the pointer: an angular arrow, red at rest, cyan over anything that can be played */
+  --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cg stroke-linejoin='miter' stroke-linecap='square'%3E%3Cpath d='M4 3 24 12.6 14.6 14.8 11.4 24.6Z' fill='none' stroke='%2304040c' stroke-opacity='.8' stroke-width='4.6'/%3E%3Cpath d='M18 18.4 23 23.4' stroke='%2304040c' stroke-opacity='.8' stroke-width='4.6'/%3E%3Cpath d='M4 3 24 12.6 14.6 14.8 11.4 24.6Z' fill='%230a0d22' stroke='%23ff4a52' stroke-width='1.7'/%3E%3Cpath d='M18 18.4 23 23.4' stroke='%235cf0ff' stroke-width='1.9'/%3E%3C/g%3E%3C/svg%3E") 4 3, default;
+  --cursor-live: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cg stroke-linejoin='miter' stroke-linecap='square'%3E%3Cpath d='M4 3 24 12.6 14.6 14.8 11.4 24.6Z' fill='none' stroke='%2304040c' stroke-opacity='.8' stroke-width='4.6'/%3E%3Cpath d='M18 18.4 23 23.4' stroke='%2304040c' stroke-opacity='.8' stroke-width='4.6'/%3E%3Cpath d='M4 3 24 12.6 14.6 14.8 11.4 24.6Z' fill='%23102a3a' stroke='%235cf0ff' stroke-width='1.7'/%3E%3Cpath d='M18 18.4 23 23.4' stroke='%23ff4a52' stroke-width='1.9'/%3E%3C/g%3E%3C/svg%3E") 4 3, pointer;
+  cursor: var(--cursor);
+
+  & body { font-family: "Rajdhani", "Bahnschrift", "Arial Narrow", Arial, sans-serif; font-weight: 600; font-size: var(--s);
+    text-transform: uppercase; letter-spacing: .09em; color: var(--line); text-shadow: var(--edge), var(--line-glow); }
+  & #world { cursor: var(--cursor); }
+  & button, & .list li, & .list a, & body.aim #world { cursor: var(--cursor-live); }
+  & button:focus-visible, & .list :is(li, a):focus-visible { outline: 1.5px solid var(--live); outline-offset: 3px; }
+
+  /* ---------------------------------------------------------------- panels: a dark sheet, a red outline, one corner cut off */
+  & :is(.list, .cta, .focus span) { --c: .85em; --t: 1.5px; --g: .3em; filter: drop-shadow(0 0 5px rgba(255, 50, 64, .5)); }
+  & :is(.list, .cta, .focus span)::before, & :is(.list, .cta, .focus span)::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+  & :is(.list, .cta, .focus span)::before {
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .028) 0 1px, transparent 1px 3px), linear-gradient(155deg, rgba(var(--ink), .88), rgba(22, 9, 30, .78));
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%); }
+  /* the outline (the sheet's edge with its middle taken out) and, set a little apart, the tip the cut took off, in cyan */
+  & :is(.list, .cta, .focus span)::after {
+    background: linear-gradient(135deg, var(--line) calc(100% - (var(--c) - var(--g) * .5) * .7071), var(--live) 0);
+    clip-path: polygon(evenodd,
+      0 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 0,
+      var(--t) var(--t), calc(100% - var(--t)) var(--t), calc(100% - var(--t)) calc(100% - var(--c) - var(--t) * .414), calc(100% - var(--c) - var(--t) * .414) calc(100% - var(--t)), var(--t) calc(100% - var(--t)), var(--t) var(--t), 0 0,
+      100% 100%, 100% calc(100% - var(--c) + var(--g)), calc(100% - var(--c) + var(--g)) 100%, 100% 100%, 0 0); }
+
+  /* ---------------------------------------------------------------- the top bar: no rule under it (he asked for the red line to go), only a little shade */
+  & .ui::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 7.5vw; background: linear-gradient(rgba(var(--ink), .74), rgba(var(--ink), .5) 45%, rgba(var(--ink), 0)); }
+  & .ui > * { position: absolute; }
+  & .logo { left: 2.2vw; top: 1.5vw; font-size: max(18px, 1.95vw); font-weight: 700; letter-spacing: .05em; color: var(--live); text-shadow: var(--edge), var(--live-glow); }
+  & .links { left: 50%; top: 1.95vw; transform: translateX(-50%); display: flex; gap: 3.2vw; }
+  & .links span { position: relative; display: flex; align-items: center; gap: .6em; font-weight: 700; }
+  & .links span::before { content: ""; width: .58em; height: .58em; border: 1.5px solid currentColor; transform: rotate(45deg); box-shadow: 0 0 .5em rgba(255, 50, 64, .6); }
+  & .links .on { color: var(--live); text-shadow: var(--edge), var(--live-glow); }
+  & .links .on::before { background: currentColor; box-shadow: 0 0 .6em rgba(50, 215, 255, .8); }
+  & .right { right: 2.2vw; top: 1.15vw; display: flex; align-items: center; gap: 1.3vw; }
+  & .right button { padding: .42em .8em .36em; border: 1.5px solid var(--line); background: rgba(var(--ink), .6); box-shadow: 0 0 .6em rgba(255, 50, 64, .4), inset 0 0 .6em rgba(255, 50, 64, .14);
+    text-shadow: var(--line-glow); transition: color .15s, border-color .15s, box-shadow .15s; }
+  & .right button:hover { color: var(--live); border-color: var(--live); box-shadow: 0 0 .7em rgba(50, 215, 255, .5), inset 0 0 .6em rgba(50, 215, 255, .18); text-shadow: var(--live-glow); }
+  & .cta { position: relative; padding: .7em 1.9em .62em 1.15em; font-weight: 700; letter-spacing: .12em; color: var(--live); text-shadow: var(--live-glow); }
+
+  /* ---------------------------------------------------------------- bottom left: the work, and where this is */
+  & .list { left: 2.2vw; bottom: 2.1vw; min-width: 21.5vw; padding: 1.05vw 1.9vw 1.2vw 1.2vw; }
+  & .list h3 { font-size: max(14px, 1.28vw); font-weight: 700; letter-spacing: .16em; padding-bottom: .62vw; margin-bottom: .5vw; border-bottom: 1px solid rgba(255, 74, 82, .55); text-shadow: var(--line-glow); }
+  & .list li { display: flex; gap: 1.1em; margin: 0 -.6em; padding: .36em .6em .3em; text-shadow: none; transition: color .15s, background .15s; }
+  & .list li b { min-width: 1.5em; font-weight: 600; color: var(--live); font-variant-numeric: tabular-nums; text-shadow: var(--live-glow); }
+  & .list li.on { color: var(--live); background: linear-gradient(90deg, rgba(92, 240, 255, .24), rgba(92, 240, 255, 0)); box-shadow: inset 2px 0 0 var(--live); text-shadow: var(--live-glow); }
+  /* under the work, where the rest of it is: my two accounts, set as two more read-outs */
+  & .more { display: grid; margin-top: .55vw; padding-top: .5vw; border-top: 1px solid rgba(255, 74, 82, .55); }
+  & .more a { display: flex; gap: 1.1em; margin: 0 -.6em; padding: .36em .6em .3em; text-shadow: none; transition: color .15s, background .15s; }
+  & .more a b { min-width: 5.6em; font-weight: 600; color: var(--live); text-shadow: var(--live-glow); }
+  & .more a:hover { color: var(--live); background: linear-gradient(90deg, rgba(92, 240, 255, .24), rgba(92, 240, 255, 0)); box-shadow: inset 2px 0 0 var(--live); text-shadow: var(--live-glow); }
+  & .hint { right: 2.2vw; bottom: 5.3vw; display: grid; gap: .55vw; justify-items: end; white-space: nowrap; }
+  & .hint p { display: flex; align-items: center; gap: .85em; }
+  & kbd { min-width: 2.3em; padding: .26em .6em .18em; font: inherit; font-weight: 700; text-align: center; color: var(--live); border: 1.5px solid var(--live); background: rgba(var(--ink), .62);
+    box-shadow: 0 0 .6em rgba(50, 215, 255, .45), inset 0 0 .5em rgba(50, 215, 255, .18); text-shadow: var(--live-glow); }
+  & .tc { right: 2.2vw; bottom: 1.75vw; display: flex; align-items: center; gap: .5em; font-size: max(18px, 1.95vw); letter-spacing: .07em; color: var(--live);
+    font-variant-numeric: tabular-nums; text-shadow: var(--edge), var(--live-glow); }
+  & .rec { width: .4em; height: .4em; background: var(--line); box-shadow: 0 0 .5em rgba(255, 50, 64, .95); }
+
+  /* ---------------------------------------------------------------- the focus box: red corners at the pointer, cyan once it locks on */
+  & .focus b { width: 11px; height: 11px; border: 0 solid var(--line); filter: drop-shadow(0 0 3px rgba(255, 50, 64, .95)) drop-shadow(0 0 1px rgba(4, 4, 12, .9));
+    transition: width .25s, height .25s, border-color .2s, filter .2s; }
+  & .focus b:nth-child(1) { border-width: 2px 0 0 2px; } & .focus b:nth-child(2) { border-width: 2px 2px 0 0; }
+  & .focus b:nth-child(3) { border-width: 0 0 2px 2px; } & .focus b:nth-child(4) { border-width: 0 2px 2px 0; }
+  & .focus.lock b { width: 20px; height: 20px; border-color: var(--live); filter: drop-shadow(0 0 4px rgba(50, 215, 255, .95)) drop-shadow(0 0 1px rgba(4, 4, 12, .9)); }
+  & .focus::before { content: ""; position: absolute; inset: 0; border: 1px solid rgba(92, 240, 255, 0); transition: border-color .25s; }
+  & .focus.lock::before { border-color: rgba(92, 240, 255, .3); }
+  & .focus span { margin-bottom: 10px; padding: .5em 1.7em .42em .85em; font-weight: 700; letter-spacing: .12em; color: var(--live); text-shadow: var(--live-glow); }
+  & .focus span:empty { display: none; }
+  & .focus.under span { margin: 10px 0 0; }
+  & .focus.in span { margin: 0 0 12px 2px; }
+
+  & .load { text-shadow: var(--line-glow); letter-spacing: .16em; }
+  & .load.failed { text-transform: none; letter-spacing: .02em; }
+
+  @media (max-width: 760px) {
+    & .ui::before { height: 84px; }
+    & .logo { left: 14px; top: 15px; } & .right { right: 14px; top: 9px; } & .cta { display: none; }
+    & .tc { right: 14px; bottom: auto; top: 58px; font-size: 17px; }
+  }
+}

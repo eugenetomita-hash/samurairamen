@@ -1,0 +1,102 @@
+/* The shrine world's own look: ink, paper and vermilion. His name is lettered in black down the gate's two posts, the
+   way the gates at this shrine carry the names of those who gave them (that lettering is drawn inside the picture by
+   world.js, in the display face named here). On the page itself: a Mincho for anything said aloud, a plain gothic for
+   small print, lantern-paper white for lettering and the gate's vermilion kept for whatever is live. The two side
+   notes run top to bottom, as writing does here.
+   Another world brings its own file under its own data-world name; nothing here reaches it. */
+html[data-world="shrine"] {
+  --paper: #fff3dc;                    /* the lettering: lantern paper */
+  --shu: #ff6b2e;                      /* the lit gate: whatever is live */
+  --seal: #dd4418;                     /* the same vermilion as ink: the seal */
+  --night: 5, 9, 26;                   /* the sky's blue-black, as r, g, b: the shade behind lettering */
+  --s: max(13px, 1.02vw);
+  --m: 2.4vw;                          /* the page's side margin */
+  --edge: 0 0 2px rgba(var(--night), .95), 0 1px 12px rgba(var(--night), .8);
+  --display: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Songti SC", serif;
+
+  /* the pointer: a small gate, paper white at rest, vermilion over him */
+  --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='%23050a1c' stroke='%23050a1c' stroke-width='2.4' stroke-linejoin='round' opacity='.85'%3E%3Cpath d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/g%3E%3Cpath fill='%23fff3dc' d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/svg%3E") 14 14, default;
+  --cursor-live: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='%23050a1c' stroke='%23050a1c' stroke-width='2.4' stroke-linejoin='round' opacity='.85'%3E%3Cpath d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/g%3E%3Cpath fill='%23ff6b2e' d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/svg%3E") 14 14, pointer;
+  cursor: var(--cursor);
+
+  & body { font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 500; font-size: var(--s); letter-spacing: .02em; color: var(--paper); text-shadow: var(--edge); }
+  & #world { cursor: var(--cursor); }
+  & button, & a, & body.aim #world { cursor: var(--cursor-live); }
+  & :is(button, a):focus-visible { outline: 1px solid var(--shu); outline-offset: 5px; }
+
+  /* ---------------------------------------------------------------- shade: a band at the top, and the two lower corners, where lettering stands on pale stone */
+  & .ui::before { content: ""; position: absolute; inset: 0; background:
+      linear-gradient(rgba(var(--night), .6), rgba(var(--night), 0) 7.5vw),
+      radial-gradient(ellipse 50vw 40vh at 0 100%, rgba(var(--night), .86), rgba(var(--night), .5) 45%, rgba(var(--night), 0) 100%),
+      radial-gradient(ellipse 46vw 38vh at 100% 100%, rgba(var(--night), .86), rgba(var(--night), .5) 45%, rgba(var(--night), 0) 100%); }
+  & .ui > * { position: absolute; }
+
+  /* ---------------------------------------------------------------- the top: the pages on the left, the two buttons on the right */
+  & .bar { left: var(--m); top: 1.75vw; display: flex; align-items: baseline; gap: 2.4vw; }
+  & .links { display: flex; gap: 2.2vw; }
+  & .links > * { padding-bottom: .35em; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: color .2s, background-size .3s; }
+  & .links a:hover { color: var(--shu); background-size: 100% 1px; }
+  & .links .on { background-size: 100% 1px; }            /* the page you are on */
+  & .right { right: var(--m); top: 1.15vw; display: flex; align-items: center; gap: 1.7vw; }
+  & .right button { padding: .6em 0; transition: color .2s; }
+  & .right button:hover { color: var(--shu); }
+  & .cta { padding: .66em 1.3em .7em; border: 1px solid currentColor; box-shadow: 0 0 12px rgba(var(--night), .5), inset 0 0 12px rgba(var(--night), .35); transition: color .2s, border-color .2s; }
+  & .cta:hover { color: var(--shu); }
+
+  /* ---------------------------------------------------------------- the two side notes, written top to bottom */
+  & .hint, & .tc { top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; letter-spacing: .12em; }
+  & .hint { left: var(--m); font-weight: 400; }
+  & .hint p + p { margin-right: .95em; }
+  & .tc { right: var(--m); display: flex; align-items: center; gap: .8em; font-variant-numeric: tabular-nums; }
+  & .rec { width: .55em; height: .55em; border: 1px solid var(--paper); border-radius: 50%; transition: background .2s, border-color .2s, box-shadow .2s; }
+  & body.playing .rec { background: var(--shu); border-color: var(--shu); box-shadow: 0 0 .7em rgba(255, 107, 46, .9); }
+
+  /* ---------------------------------------------------------------- the foot: how I grew it on the left; on the right the ask, what I do, and where to check it */
+  & .foot { inset: 0; }
+  & .foot > * { position: absolute; }
+  & .about { left: var(--m); bottom: 2.2vw; max-width: min(27em, 26vw); }      /* never wider than the ground beside him */
+  & .about h2 { font-family: var(--display); font-weight: 700; font-size: 1.5em; letter-spacing: .02em; }
+  & .about p { margin-top: .8em; font-weight: 400; line-height: 1.6; }
+  & .contact { right: var(--m); bottom: 2.1vw; display: grid; justify-items: end; text-align: right; }
+  & .contact h2 { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 6.2vw - 18px, 92px); letter-spacing: -.005em; line-height: 1.05; }      /* grows faster than the window: small beside him in a narrow one, large in a wide one */
+  & .offer { order: -1; margin-bottom: .7em; max-width: min(26em, 27vw); font-weight: 400; line-height: 1.6; }      /* set over the heading, as its lead-in: the heading stays low, clear of his sleeve */
+  & .mail { margin-top: .85em; padding-bottom: .3em; font-size: 1.12em; background: linear-gradient(var(--shu), var(--shu)) 0 100% / 100% 1px no-repeat; transition: color .2s; }
+  & .more { margin-top: 1.15em; display: flex; gap: 1.7em; }
+  & .more a { padding-bottom: .35em; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: color .2s, background-size .3s; }
+  & .more a:hover { background-size: 100% 1px; }
+  & .contact a:hover { color: var(--shu); }
+
+  /* ---------------------------------------------------------------- the focus box: paper corners at the pointer; vermilion, with a seal for its word, once it holds him */
+  & .focus b { width: 9px; height: 9px; border: 0 solid var(--paper); filter: drop-shadow(0 0 2px rgba(var(--night), .9)); transition: width .25s, height .25s, border-color .2s, border-width .2s; }
+  & .focus b:nth-child(1) { border-width: 1px 0 0 1px; } & .focus b:nth-child(2) { border-width: 1px 1px 0 0; }
+  & .focus b:nth-child(3) { border-width: 0 0 1px 1px; } & .focus b:nth-child(4) { border-width: 0 1px 1px 0; }
+  & .focus.lock b { width: 20px; height: 20px; border-color: var(--shu); }
+  & .focus.lock b:nth-child(1) { border-width: 2px 0 0 2px; } & .focus.lock b:nth-child(2) { border-width: 2px 2px 0 0; }
+  & .focus.lock b:nth-child(3) { border-width: 0 0 2px 2px; } & .focus.lock b:nth-child(4) { border-width: 0 2px 2px 0; }
+  & .focus span { margin-bottom: .7em; padding: .46em .72em .5em; background: var(--seal); border-radius: 2px; box-shadow: 0 2px 12px rgba(var(--night), .6); font-family: var(--display); font-weight: 700; font-size: 1.12em; letter-spacing: .1em; color: var(--paper); text-shadow: none; }
+  & .focus span:empty { display: none; }
+  & .focus.under span { margin: .7em 0 0; }
+  & .focus.in span { margin: 0 0 14px 2px; }
+
+  & .load { font-family: var(--display); font-weight: 500; font-size: 1.4em; letter-spacing: .06em; }
+  & .load.failed { font-family: inherit; font-size: 1em; letter-spacing: .02em; }
+
+  /* ---------------------------------------------------------------- a tall window: the posts leave it, so the name is set on the page, and the two blocks stack */
+  & body.tall .logo { font-family: var(--display); font-weight: 800; font-size: max(20px, 2vw); letter-spacing: .04em; text-transform: uppercase; }
+  & body.tall .hint { display: none; }
+  & body.tall .ui::before { background: linear-gradient(rgba(var(--night), .6), rgba(var(--night), 0) 90px), linear-gradient(0deg, rgba(var(--night), .9), rgba(var(--night), .55) 22vh, rgba(var(--night), 0) 44vh); }
+  & body.tall .foot { inset: auto var(--m) 22px; display: grid; gap: 1.5em; }
+  & body.tall .foot > * { position: static; max-width: 27em; }
+  & body.tall .contact { justify-items: start; text-align: left; }
+  & body.tall .offer { order: 0; margin: .7em 0 0; max-width: none; }          /* stacked under the other block, it reads as that block's unless the heading comes first */
+  & body.tall .contact h2 { font-size: 2.1em; }
+
+  @media (max-width: 760px) {
+    --m: 16px;
+    & .bar { top: 16px; } & .right { top: 9px; } & .cta { display: none; }
+    & .tc { top: 30%; font-size: 12px; }
+    & body.tall .foot { inset: auto calc(var(--m) + 26px) 12px var(--m); }      /* clear of the travelling page's cue, which stands on the right edge */
+    & .more { margin-top: .5em; } & .more a { padding: .8em 0 .5em; }          /* room for a thumb */
+    & body.tall .logo { font-size: 18px; }
+  }
+}

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-world="paris">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samurairamen | Paris</title>
+<meta name="robots" content="noindex">
+<!-- this world's lettering and look (theme.css); another world brings its own two lines here -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* The opening world of the Three.js version: he stands still, the world moves.
+   Pictures and his clip come from ../make_paris.py and ../make_paris_layers.py. Only what every world shares is here:
+   what is on the page and how it behaves. How it looks (lettering, colours, pointer, focus box, where each block
+   sits) is the world's own theme file, picked by <html data-world>. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #000; }
+body { color: #fff; font-family: system-ui, sans-serif; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; }
+ul { list-style: none; }
+button { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.1s ease; touch-action: none; }
+body.ready #world { opacity: 1; }
+body.aim #world { cursor: pointer; }
+
+.ui { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.1s ease .3s; }
+body.ready .ui { opacity: 1; }
+.ui > * { transition: opacity .5s ease; }
+.right button, .links a, .social a { pointer-events: auto; }
+.hint.gone { opacity: 0; }
+/* on a wide window his name and lines are lettered inside the picture (world.js); the page keeps them for screen
+   readers, and shows them itself when the window is tall (body.tall) */
+body:not(.tall) :is(.logo, .copy) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* the focus box: a small frame at the pointer that opens round whatever can be played (class "lock" while it holds something) */
+.focus { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
+body.ready .focus { opacity: 1; }
+.focus b { position: absolute; }
+.focus b:nth-child(1) { left: 0; top: 0; } .focus b:nth-child(2) { right: 0; top: 0; }
+.focus b:nth-child(3) { left: 0; bottom: 0; } .focus b:nth-child(4) { right: 0; bottom: 0; }
+.focus span { position: absolute; left: 0; bottom: 100%; white-space: nowrap; }
+.focus.under span { bottom: auto; top: 100%; }         /* no room above the box: the label goes under it */
+.focus.in span { bottom: 0; left: 30px; }              /* no room under it either: inside, at its foot */
+
+.load { position: fixed; inset: 0; display: grid; place-items: center; transition: opacity .6s; pointer-events: none; }
+body.ready .load { opacity: 0; }
+.load.failed { padding: 0 8vw; text-align: center; line-height: 1.4; }
+@media (max-width: 760px) { .links, .hint { display: none !important; } }   /* whatever the theme lays them out as */
+</style>
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="world" aria-label="The Trocadéro steps in Paris at night, the lit Eiffel Tower behind. I stand still in the middle; the place moves with the pointer."></canvas>
+
+<div class="ui">
+  <div class="bar">
+    <h1 class="logo">Samurai° Ramen</h1>
+    <nav class="links"><a href="../rooftop/index.html">Work</a><a href="../shrine/index.html">About</a><span>Numbers</span></nav>
+  </div>
+  <div class="right"><button id="mute" type="button">Mute</button><span class="cta">Work with me</span></div>
+  <div class="copy">
+    <p class="issue">Portfolio 2026</p>
+    <p class="what">I plan, film and edit health explainers and videos on hair and skin.</p>
+    <p class="reach">47 million views, all organic.</p>
+    <p class="open">Open to social media and content roles.</p>
+  </div>
+  <nav class="social" aria-label="My accounts">
+    <a href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener"><b>TikTok</b>@samurairamen1</a>
+    <a href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener"><b>Instagram</b>@samurairamen2</a>
+  </nav>
+  <div class="hint" id="hint">
+    <p>Move to look around</p>
+    <p>Scroll to step closer</p>
+    <p>Click me to play the swap</p>
+  </div>
+  <p class="tc"><i class="rec"></i><span id="tc">00:00:00:00</span></p>
+</div>
+
+<div class="focus" id="focus"><b></b><b></b><b></b><b></b><span></span></div>
+<p class="load" id="load"><span>Loading Paris</span></p>
+
+<script type="module" src="world.js"></script>
+</body>
+</html>

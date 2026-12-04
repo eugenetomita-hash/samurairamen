@@ -1,10 +1,17 @@
-# Only the website itself goes to GitHub. raw/ (downloads), tools/ and data/ stay on this PC.
+# Only the website itself goes to GitHub. raw/ (downloads), tools/, data/ and concept/ (the working files of the
+# Three.js version; tools/build_site.py copies them to index.html, travel.js, paris/, rooftop/, shrine/, resume/) stay on this PC.
 /*
 !/.gitignore
 !/.nojekyll
 !/index.html
+!/travel.js
+!/plain.html
 !/style.css
 !/app.js
 !/favicon.svg
 !/media/
 !/reel/
+!/paris/
+!/rooftop/
+!/shrine/
+!/resume/
