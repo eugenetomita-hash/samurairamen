@@ -10,7 +10,8 @@
 // The first notch of the wheel already shows the line or the square. Open a third of the way and it finishes by itself
 // when the scrolling stops; less than that and it closes again after a moment.
 // Each world is its own page in a frame, with its own look, pointer and song; this file only sends them to sleep, fades
-// their songs into each other and draws the two journeys. The worlds' side of it is the HOST object in each world.js.
+// their songs into each other (on an iPhone it plays them itself, one at a time: see "one song at a time" below) and
+// draws the two journeys. The worlds' side of it is the HOST object in each world.js.
 
 const TOUCH = matchMedia("(hover: none) and (pointer: coarse)").matches;      // a phone or tablet: a finger travels, not a wheel
 const SAY = TOUCH ? { next: "Swipe up to travel", back: "Swipe down to go back", more: "Keep swiping", hintNext: "Swipe up for the next world", key: "Swipe" }
@@ -55,6 +56,29 @@ const doc = (i) => { try { return frames[i].contentDocument; } catch (e) { retur
 const world = (i) => { try { return frames[i].contentWindow.__world || null; } catch (e) { return null; } };
 const isReady = (i) => { const d = doc(i), W = world(i); return !!(d && d.body && d.body.classList.contains("ready") && W && W.HOST); };
 
+/* ------------------------------------------------------------------ one song at a time, where songs cannot be faded */
+/* His note, twice (2026-12-03): on the phone all three songs played together. An iPhone or iPad does not let a page set
+   how loud a song is, so there the worlds' songs cannot be kept apart by loudness (each world.js tells the story under
+   FADES). Where that is so (hosted), the worlds do not play their songs at all: this page plays them, all from ONE
+   player, so two can never be heard together. The player is started by the tap on the way in; after that it may change
+   song by itself (that is how such a device lets a page play one song after another: the same player, a new song). A
+   song begins from its start again when its world is come back to. Which device: an iPhone or iPad is told by what it
+   is (it cannot be tried: a loudness written to it reads back as written for a moment and is only then put back); any
+   other browser by trying, and the try is read once more a moment later. ?nofade in the address forces it, for checking. */
+const probe = document.createElement("audio"); probe.volume = .5;
+let hosted = /[?&]nofade\b/.test(location.search) || /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || probe.volume !== .5;
+setTimeout(() => { if (!hosted && probe.volume !== .5) { hosted = true; WORLDS.forEach((_, i) => { if (linked[i]) world(i).HOST.hosted = true; }); } }, 400);
+const song = new Audio(); song.loop = true; song.preload = "auto";
+const SONG = { of: -1, want: -1 };      // of: the world whose song is in the player; want: the world to be heard now (-1: none). apply() says which
+function playSong() {                   // puts the player where SONG.want says: when that changes, and at every click, tap or key
+  if (!hosted || O.t0 == null || document.hidden) return;      // not before the way in has been clicked
+  song.muted = T.muted;
+  if (SONG.want < 0) { if (!song.paused) song.pause(); return; }
+  if (SONG.of !== SONG.want) { SONG.of = SONG.want; song.src = new URL("sound/music_quiet.mp3", frames[SONG.of].contentWindow.location.href).href; }
+  if (song.paused) song.play().catch(() => {});      // refused until a click or tap has started it once
+}
+document.addEventListener("visibilitychange", () => { if (!hosted) return; if (document.hidden) song.pause(); else playSong(); });
+
 /* ------------------------------------------------------------------ what this page adds inside each world */
 // A small standing cue at the foot of the page, in the world's own lettering: a word and a line that keeps running the
 // way the wheel should go. And the menu's words become ways to travel.
@@ -98,11 +122,12 @@ function link(i) {
   const w = frames[i].contentWindow, d = doc(i), W = world(i), me = WORLDS[i];
   W.HOST.asleep = i !== T.here; W.HOST.gain = i === T.here ? 1 : 0; W.HOST.entered = O.t0 != null;
   W.HOST.driven = typeof W.sound === "function";      // its song is faded, started and stopped from here (apply), every frame: a browser may slow the clock of a frame that is not on screen, and a song left to that clock would play on
-  W.HOST.onMute = (m) => { T.muted = m; WORLDS.forEach((_, j) => { if (j !== i && linked[j]) world(j).mute(m); }); };
+  W.HOST.hosted = hosted;             // its song is played from here, from the one player (see "one song at a time")
+  W.HOST.onMute = (m) => { T.muted = m; song.muted = m; WORLDS.forEach((_, j) => { if (j !== i && linked[j]) world(j).mute(m); }); };
   if (T.muted) W.mute(true);
   w.addEventListener("wheel", onWheel, { passive: true, capture: true });
   w.addEventListener("keydown", onKey, true);
-  for (const type of ["pointerdown", "keydown"]) w.addEventListener(type, gesture, true);
+  for (const type of ["pointerdown", "keydown", "touchend", "click"]) w.addEventListener(type, gesture, true);      // on an iPhone a finger coming down does not count as a tap; its lifting does
   for (const type of ["touchstart", "touchmove"]) w.addEventListener(type, onTouch, { passive: true });
 
   const style = d.createElement("style"); style.textContent = CUE_CSS; d.head.append(style);
@@ -123,7 +148,7 @@ function link(i) {
   linked[i] = true; readyAt[i] = performance.now();
 }
 // A browser lets a page make sound only after a click, tap or key. One anywhere counts for every world.
-function gesture() { if (O.t0 != null) WORLDS.forEach((_, i) => { if (linked[i]) world(i).startMusic(); }); }      // not before the way in has been clicked
+function gesture() { if (O.t0 == null) return; WORLDS.forEach((_, i) => { if (linked[i]) world(i).startMusic(); }); playSong(); }      // not before the way in has been clicked
 
 /* ------------------------------------------------------------------ input */
 function push(dy, now) {
@@ -408,7 +433,8 @@ function enter() {
   WORLDS.forEach((_, i) => { if (linked[i]) world(i).HOST.entered = true; });      // from now on the worlds may sound
   gesture();
 }
-gate.addEventListener("click", enter); gate.addEventListener("touchmove", enter, { passive: true });
+gate.addEventListener("click", () => { enter(); gesture(); }); gate.addEventListener("touchmove", enter, { passive: true });
+gate.addEventListener("touchend", gesture, { passive: true });      // a finger that slid a little has opened the way in by its sliding, which may not start sound: its lifting may
 function openStep(now, dt) {
   const W = linked[start] ? world(start) : null;
   if (!O.ready && W && now - readyAt[start] > 400) {
@@ -452,6 +478,7 @@ function apply(now, dt) {
   T.moving = moving;
   wall.draw(moving && k === 0 ? f : -1, now / 1000);
   const face = moving && k === 1 ? stair.draw(f) : stair.draw(-1);
+  let heard = -1;                       // the world whose song is to be heard now
   WORLDS.forEach((me, i) => {
     let vis = false, awake = false, gain = 0, walk = 0, tf = "", clip = "";
     if (!moving) { vis = awake = i === rest; gain = vis ? 1 : 0; }
@@ -469,7 +496,9 @@ function apply(now, dt) {
     if (!linked[i]) return;
     const W = world(i);
     W.HOST.asleep = !awake; W.HOST.gain = gain; W.S.walk = walk;
+    if (awake && gain >= .5 && !W.S.open) heard = i;      // not under one of the rooftop's work videos either: where songs cannot be faded, it cannot be turned down there
     if (W.HOST.driven) W.sound(dt);
+    if (hosted && W.music) { if (!W.music.muted) W.music.muted = true; if (!W.music.paused) W.music.pause(); }      // the worlds' own players stay silent, whatever happens (an older copy of a world, still held by the phone, would start its own)
     if (me.arriving !== arriving) { me.arriving = arriving; doc(i).body.classList.toggle("arriving", arriving); }
     // the cue: at rest in a world, after a moment; and "keep scrolling" while a journey has only been begun
     const begun = moving && i === k && T.dir > 0 && T.goal == null && f < .5;
@@ -478,6 +507,12 @@ function apply(now, dt) {
     if (me.cueEl.firstChild.textContent !== text && (begun || resting)) me.cueEl.firstChild.textContent = text;
     me.cueEl.classList.toggle("show", begun || resting);
   });
+  if (hosted) {                         // the one player follows (see "one song at a time")
+    if (T.goal != null && heard !== T.goal && heard !== T.here) heard = -1;      // sent across two journeys by the menu: the world in between is passed in silence
+    if (heard !== SONG.want) { SONG.want = heard; playSong(); }
+    if (song.muted !== T.muted) song.muted = T.muted;
+    WORLDS.forEach((_, i) => { if (linked[i]) world(i).HOST.heard = i === SONG.of && !song.paused; });
+  }
 }
 let last = performance.now(), asked = false;
 function tick(now) {
@@ -493,4 +528,4 @@ function tick(now) {
 }
 frames[start].src = WORLDS[start].src;
 requestAnimationFrame(tick);
-window.__travel = { T, FEEL, STAIR, OPEN, O, WORLDS, go, push, enter, world, linked, tick };      // for checking in the console
+window.__travel = { T, FEEL, STAIR, OPEN, O, WORLDS, go, push, enter, world, linked, tick, song, SONG, playSong, get hosted() { return hosted; } };      // for checking in the console

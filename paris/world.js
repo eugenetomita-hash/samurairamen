@@ -246,35 +246,45 @@ const S = {
 const used = () => { if (!S.used) { S.used = true; ui.hint.classList.add("gone"); } };
 // Sound: this world's own song (his pick, 2026-12-03: "Amour plastique" from 0:13 on, going round); his clip is always
 // silent (he asked for that on the rooftop).
-/* Phones (his note, 2026-12-03: "the sounds all play together on the phone"). An iPhone does not let a page set how loud
-   a song is: what is written to its volume is ignored and it always reads 1. Inside the travelling page all three songs
-   are started on the first tap and were kept apart by volume alone, so there all three were heard at once, at full
-   loudness. FADES says whether this browser can fade. Where it cannot, a song is simply on or off (stopped and silenced
-   while another world is on screen), and it is played from a copy that already has the page's quiet level in the file
-   (sound/music_quiet.mp3). Adding ?nofade to the address makes any browser behave that way, for checking. */
+/* Phones (his note, 2026-12-03: "the sounds all play together on the phone"; and again that night, after a first
+   repair: "the songs are still playing all together"). An iPhone or iPad does not let a page set how loud a song is.
+   Inside the travelling page all three songs are started on the first tap and were kept apart by loudness alone, so
+   there all three were heard at once, at full loudness. FADES says whether this browser can fade. It cannot simply be
+   tried: such a device keeps a loudness written to it for a moment and only then puts it back to 1 (that is what the
+   first repair missed), so it is told by what it is, and any other browser by trying. Where songs cannot be faded:
+   - inside the travelling page this world does not play its song at all (HOST.hosted): that page plays the three
+     songs from one single player, so two can never be heard together;
+   - opened alone, the song is simply on or off.
+   Either way it is played from a copy that already has the page's quiet level in the file (sound/music_quiet.mp3).
+   Adding ?nofade to the address makes any browser behave that way, for checking. */
 const FADES = (() => {
   try { if (/[?&]nofade\b/.test(location.search) || /[?&]nofade\b/.test(parent.location.search)) return false; } catch (e) { /* held by a page from elsewhere */ }
+  if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return false;      // an iPhone or iPad: trying it is no use (see above)
   const a = document.createElement("audio"); a.volume = .5; return a.volume === .5;
 })();
 const music = new Audio(FADES ? "sound/music.mp3" : "sound/music_quiet.mp3"); music.loop = true; music.preload = "auto"; if (FADES) music.volume = 0;
 const MUSIC = { level: .22 };      // quiet, under the page. The three worlds' songs are set to sound equally loud: this file is the softest of the three (-13.5 LUFS), so its number is the highest
 let musicOn = false;
+const STARTS = ["pointerdown", "keydown", "touchend", "click"];      // what may start the song. On an iPhone a finger coming down does not count as a tap; its lifting does
 function startMusic() {
-  if (musicOn || document.hidden || (HOST.embedded && !HOST.entered)) return;      // inside the travelling page: not before its way in has been clicked
+  if (HOST.hosted || musicOn || document.hidden || (HOST.embedded && !HOST.entered)) return;      // inside the travelling page: not before its way in has been clicked
   music.muted = S.muted || (!FADES && !audible());       // where it cannot be faded, a song that is not to be heard yet starts silenced (the tap still unlocks it) and is stopped at once
-  music.play().then(() => { musicOn = true; for (const type of ["pointerdown", "keydown"]) removeEventListener(type, startMusic, true); sound(0); }).catch(() => {});   // refused until the first click, tap or key
+  music.play().then(() => { musicOn = true; for (const type of STARTS) removeEventListener(type, startMusic, true); sound(0); }).catch(() => {});   // refused until the first click, tap or key
 }
-for (const type of ["pointerdown", "keydown"]) addEventListener(type, startMusic, true);
+for (const type of STARTS) addEventListener(type, startMusic, true);
 document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else if (FADES) music.play().catch(() => {}); else sound(0); });
 if (!FADES) for (const type of ["pointerdown", "touchend"]) addEventListener(type, () => { if (musicOn) sound(0); }, true);      // should the phone refuse to start a song by itself on arriving here, the next tap starts it
 function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = S.muted; if (!FADES && musicOn) sound(0); }
 ui.mute.addEventListener("click", (e) => { e.stopPropagation(); S.muted = !S.muted; setSound(); if (HOST.onMute) HOST.onMute(S.muted); });
 /* The travelling page (../site) holds this world in a frame and drives it through this: asleep = another world is on
    screen (nothing is drawn here and the song stops); gain = how much of the song is heard while the next world opens;
-   onMute = it is told when sound is switched off here, so the other worlds follow. Opened alone, the page ignores all of it. */
-const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null, driven: false };      // driven: the travelling page calls sound() itself every frame (a hidden frame's own clock may be slowed by the browser)
+   onMute = it is told when sound is switched off here, so the other worlds follow; hosted = that page plays this world's
+   song itself, from its one player (see FADES above), and heard = it is playing it right now. Opened alone, the page
+   ignores all of it. */
+const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null, driven: false, hosted: false, heard: false };      // driven: the travelling page calls sound() itself every frame (a hidden frame's own clock may be slowed by the browser)
 const audible = () => !HOST.asleep && HOST.gain >= .5;      // without fades: is this world's song the one to be heard now
 function sound(dt) {
+  if (HOST.hosted) return;                // the travelling page plays the song (see FADES above)
   if (!FADES) {                           // on or off (see FADES above)
     if (!musicOn || document.hidden) return;
     const on = audible();
