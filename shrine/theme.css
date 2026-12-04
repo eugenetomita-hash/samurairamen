@@ -14,7 +14,8 @@ html[data-world="shrine"] {
   --edge: 0 0 2px rgba(var(--night), .95), 0 1px 12px rgba(var(--night), .8);
   --display: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Songti SC", serif;
 
-  /* the pointer: a small gate, paper white at rest, vermilion over him */
+  /* the pointer: a record, turning while this world's song plays (the disc further down, moved and turned by world.js).
+     Until a mouse has moved, and wherever the record cannot be drawn, it is a small gate: paper white, vermilion over him */
   --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='%23050a1c' stroke='%23050a1c' stroke-width='2.4' stroke-linejoin='round' opacity='.85'%3E%3Cpath d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/g%3E%3Cpath fill='%23fff3dc' d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/svg%3E") 14 14, default;
   --cursor-live: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='%23050a1c' stroke='%23050a1c' stroke-width='2.4' stroke-linejoin='round' opacity='.85'%3E%3Cpath d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/g%3E%3Cpath fill='%23ff6b2e' d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/svg%3E") 14 14, pointer;
   cursor: var(--cursor);
@@ -22,6 +23,7 @@ html[data-world="shrine"] {
   & body { font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 500; font-size: var(--s); letter-spacing: .02em; color: var(--paper); text-shadow: var(--edge); }
   & #world { cursor: var(--cursor); }
   & button, & a, & body.aim #world { cursor: var(--cursor-live); }
+  & body.disc-on, & body.disc-on :is(#world, a, button) { cursor: none; }
   & :is(button, a):focus-visible { outline: 1px solid var(--shu); outline-offset: 5px; }
 
   /* ---------------------------------------------------------------- shade: a band at the top, and the two lower corners, where lettering stands on pale stone */
@@ -77,6 +79,20 @@ html[data-world="shrine"] {
   & .focus span:empty { display: none; }
   & .focus.under span { margin: .7em 0 0; }
   & .focus.in span { margin: 0 0 14px 2px; }
+
+  /* ---------------------------------------------------------------- the record at the pointer: black vinyl, the gate's vermilion for its label */
+  /* His ask (2026-12-03): the pointer as a spinning record, for the song that plays here. The record itself turns
+     (33 1/3 turns a minute while the song is heard, running down when the sound is off); the light on its grooves
+     stays where it is, as it does on a real one. It grows a little over anything that can be clicked. */
+  & .disc { z-index: 5; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; filter: drop-shadow(0 1px 5px rgba(var(--night), .95)); transition: opacity .25s, scale .25s; }
+  & .disc.live, & body.aim .disc { scale: 1.22; }
+  & .disc i { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 243, 220, .6);
+    background: repeating-radial-gradient(circle, #20202a 0 .8px, #08080c .8px 1.9px); }                 /* the grooves, and a paper rim so it shows against the night */
+  & .disc i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%;
+    background: radial-gradient(circle, var(--paper) 0 1.4px, transparent 1.9px), linear-gradient(90deg, var(--seal) 50%, var(--shu) 50%); }      /* the label in two reds, so the turning shows; the spindle's hole */
+  & .disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 35deg, transparent 0 6%, rgba(255, 243, 220, .36) 12%, transparent 19% 56%, rgba(255, 243, 220, .26) 62%, transparent 69%);
+    -webkit-mask: radial-gradient(circle, transparent 0 7px, #000 7.6px); mask: radial-gradient(circle, transparent 0 7px, #000 7.6px); }
 
   & .load { font-family: var(--display); font-weight: 500; font-size: 1.4em; letter-spacing: .06em; }
   & .load.failed { font-family: inherit; font-size: 1em; letter-spacing: .02em; }

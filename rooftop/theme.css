@@ -102,5 +102,14 @@ html[data-world="rooftop"] {
     & .ui::before { height: 84px; }
     & .logo { left: 14px; top: 15px; } & .right { right: 14px; top: 9px; } & .cta { display: none; }
     & .tc { right: 14px; bottom: auto; top: 58px; font-size: 17px; }
+    /* A phone (his note, 2026-12-03: "on the phone, the website looks way shittier"): the four videos stand outside the
+       narrow frame and this list used to be hidden here, so on a phone none of the work could be opened at all. Now the
+       list lies across the foot of the page, on the empty floor, its rows a finger high. My two accounts are left to
+       the other two worlds. While a video is up the list has faded: there it must not catch the tap that closes the video. */
+    & .list { left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); min-width: 0; padding: 12px 18px 10px 16px; font-size: 16px; }
+    & .list h3 { font-size: 13px; padding-bottom: 8px; margin-bottom: 4px; }
+    & .list li { padding: .62em .6em .52em; }
+    & .more { display: none; }
+    & body.open .list, & body.open .list li { pointer-events: none; }
   }
 }

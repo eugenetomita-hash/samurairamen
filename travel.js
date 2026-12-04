@@ -83,11 +83,12 @@ body.ready.arriving .ui, body.arriving .focus { opacity: 0; transition: opacity 
 html[data-world="rooftop"] .travel span { padding: .3em .7em .22em; font-weight: 700; color: var(--live); border: 1.5px solid var(--live); background: rgba(var(--ink), .7);
   box-shadow: 0 0 .6em rgba(50, 215, 255, .45), inset 0 0 .5em rgba(50, 215, 255, .18); text-shadow: var(--live-glow); }
 html[data-world="rooftop"] .travel i { background: var(--live); box-shadow: var(--live-glow); }
-@media (max-width: 760px) { html[data-world="rooftop"] .travel span { padding: .7em .26em .7em .3em; } }
+@media (max-width: 760px) { html[data-world="rooftop"] .travel span { padding: .7em .26em .7em .3em; } html[data-world="rooftop"] .travel { bottom: max(30vh, 236px); } }      /* on a phone the rooftop's list of work lies across the foot: the cue stays above it on a short screen too */
 `;
 function link(i) {
   const w = frames[i].contentWindow, d = doc(i), W = world(i), me = WORLDS[i];
   W.HOST.asleep = i !== T.here; W.HOST.gain = i === T.here ? 1 : 0; W.HOST.entered = O.t0 != null;
+  W.HOST.driven = typeof W.sound === "function";      // its song is faded, started and stopped from here (apply), every frame: a browser may slow the clock of a frame that is not on screen, and a song left to that clock would play on
   W.HOST.onMute = (m) => { T.muted = m; WORLDS.forEach((_, j) => { if (j !== i && linked[j]) world(j).mute(m); }); };
   if (T.muted) W.mute(true);
   w.addEventListener("wheel", onWheel, { passive: true, capture: true });
@@ -436,7 +437,7 @@ function setFrame(i, vis, tf = "", clip = "") {
   if (was.tf !== tf) { f.style.transform = tf; was.tf = tf; }
   if (was.clip !== clip) { f.style.clipPath = clip; was.clip = clip; }
 }
-function apply(now) {
+function apply(now, dt) {
   const k = Math.min(Math.floor(T.at), LAST - 1), f = T.at - k, moving = f > 0 && f < 1;      // journey k (from world k to k + 1), f of the way
   const rest = moving ? -1 : Math.round(T.at);
   T.moving = moving;
@@ -459,6 +460,7 @@ function apply(now) {
     if (!linked[i]) return;
     const W = world(i);
     W.HOST.asleep = !awake; W.HOST.gain = gain; W.S.walk = walk;
+    if (W.HOST.driven) W.sound(dt);
     if (me.arriving !== arriving) { me.arriving = arriving; doc(i).body.classList.toggle("arriving", arriving); }
     // the cue: at rest in a world, after a moment; and "keep scrolling" while a journey has only been begun
     const begun = moving && i === k && T.dir > 0 && T.goal == null && f < .5;
@@ -476,7 +478,7 @@ function tick(now) {
   settle(now, dt);
   T.at = damp(T.at, T.want, 10, dt); if (Math.abs(T.at - T.want) < .0006) T.at = T.want;
   if (Number.isInteger(T.at) && T.at !== T.here) arrive(T.at, now);
-  apply(now);
+  apply(now, dt);
   if (O.on) openStep(now, dt);
   requestAnimationFrame(tick);
 }

@@ -44,7 +44,7 @@ body.ready .focus { opacity: 1; }
 .load { position: fixed; inset: 0; display: grid; place-items: center; transition: opacity .6s; pointer-events: none; }
 body.ready .load { opacity: 0; }
 .load.failed { padding: 0 8vw; text-align: center; line-height: 1.4; }
-@media (max-width: 760px) { .links, .list, .hint { display: none !important; } }   /* whatever the theme lays them out as */
+@media (max-width: 760px) { .links, .hint { display: none !important; } }   /* whatever the theme lays them out as. The list of work stays: in a narrow window the videos stand outside the frame, and the list is the only way to them */
 </style>
 <link rel="stylesheet" href="theme.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>

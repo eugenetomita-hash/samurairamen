@@ -7,6 +7,7 @@
 // Clicking him plays HIM: his own moves from the clip, cut out of every frame. The phone stood still for this clip, so
 // nothing is steadied and nothing is resized: every frame sits exactly where it was filmed.
 // His name is lettered on the gate's two posts, the way the gates at this shrine carry the names of those who gave them.
+// Two of Kurojima's samurai stand on the path behind him: the only solid things here (models/, from tools/make_samurai.py in the repository).
 // Pictures and clip come from ../make_shrine.py and ../make_shrine_layers.py.
 import * as THREE from "three";
 
@@ -55,7 +56,7 @@ addEventListener("resize", fit); fit();
 const loader = new THREE.TextureLoader();
 const load = (url) => new Promise((ok, no) => loader.load(url, (t) => { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); ok(t); }, undefined, () => no(new Error(url))));
 const flat = (o) => Object.assign(o, { transparent: true, depthTest: false, depthWrite: false });
-const ORDER = { glow: 1, floor: 2, gate: 3, ink: 3.2, flies: 3.5, him: 4 };
+const ORDER = { glow: 1, floor: 2, gate: 3, ink: 3.2, shade: 3.3, guard: 3.4, flies: 3.5, him: 4 };
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;       // no idle sway, no flicker, no fireflies wandering
 
 /* ------------------------------------------------------------------ the place: rigid flat pieces */
@@ -159,6 +160,94 @@ function makeFlies() {
   flies.frustumCulled = false; flies.renderOrder = ORDER.flies; scene.add(flies);
 }
 
+/* ------------------------------------------------------------------ the guards: two of Kurojima's samurai on the path */
+// His ask (2026-12-03): pull some of the 3D models we made for Kurojima into this world. These are the game's own
+// soldiers in their armour, as the history Shorts dress them, each with its sheathed sword, an idle clip and a dance
+// (tools/make_samurai.py in the repository writes models/*.glb). Everything else here is a flat piece of the picture; these are
+// solid, so the camera's slide shows a little of their sides.
+// His note the same day, on the first try (out by the gate's posts): "they should be put on the path", "he's kind of
+// just floating", "closer to me also". So they stand ON the paving, one at each side of him and a step and a half
+// behind (measured on the picture's own ground the path to the steps is 2 m wide, and up to about 3 m from the phone
+// the side paths join it, so the stones reach out to both sides there). At +-.8 m he hid most of each; at +-1.15 they
+// stand clear of his sleeves in a wide window. The page's lettering lies over their shins where it has to (the
+// lower corners; more of it in a narrow window): it stays readable there, and it is the price of standing this near.
+// They are lit as he is, go dark with the place, and come after everything else has loaded: the world never waits
+// for them.
+// His ask after that ("All right, looks good"): "they should be interactable": the pointer over one of them does what
+// it does over me, and a click plays the Mixamo dance he downloaded ("Locking Hip Hop Dance") on that samurai. Each
+// model carries two clips, "idle" and "dance". A click on a samurai starts his dance, a second click stops it, and
+// left alone he dances it through once (15 s) and goes back to standing guard. My own clip is left as it is, so all
+// three of us can move at once. The focus box is laid round his head, hands, elbows, knees and feet as they are in
+// that frame, so it follows him while he dances.
+const GUARDS = [      // x, z: metres to the side of the path's middle line and in front of the phone; turn: how far he is turned toward the path; at: where his clip starts
+  { file: "models/guard_red.glb", x: -1.15, z: 2.95, turn: .25, at: 0 },
+  { file: "models/guard_black.glb", x: 1.15, z: 3.1, turn: -.25, at: 3.1 },
+];
+const SHADE = { wide: 1.5, deep: 1.3, toward: .12, dark: .82 };      // the dark patch under each (metres; it lies a little toward the phone, the lanterns being behind them) and how dark its middle is
+const LIGHT = { sky: 1.15, key: 2.3, rim: 2.6, room: .42 };      // how strong: the night from above, the lanterns in front, the gate behind, and what the lacquer mirrors
+const STEP = { in: .3, out: .55 };      // seconds: from the stand into the dance, and from the dance back into the stand
+const MARKS = ["HeadTop_End", "Head", "Hips", "LeftHand", "RightHand", "LeftForeArm", "RightForeArm", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftToe_End", "RightToe_End"].map((n) => "mixamorig" + n).concat("sode_l_tip", "sode_r_tip");      // the joints the focus box is laid round (and the shoulder plates' edges)
+const HELM = .17;                      // the helmet and its horns stand this far above the top of the head (metres)
+const guards = [], lamps = [];
+function setDance(g, on) {
+  if (!g.dance || g.dancing === on) return;
+  g.dancing = on;
+  if (on) { g.dance.reset().play(); g.stand.crossFadeTo(g.dance, STEP.in, false); g.settle = 0; }
+  else { g.stand.enabled = true; g.dance.crossFadeTo(g.stand, STEP.out, false); g.settle = STEP.out + .2; }      // settle: how long the mixer still has to run for the way back (it stands still otherwise where motion is to be spared)
+}
+function guardPts(g) {                 // where his joints are now, plus the helmet's top
+  g.marks.forEach((o, i) => o.getWorldPosition(g.pts[i]));
+  g.pts[g.marks.length].copy(g.pts[0]).y += HELM;
+  return g.pts;
+}
+async function makeGuards() {
+  const [{ GLTFLoader }, { DRACOLoader }, { RoomEnvironment }] = await Promise.all([import("three/addons/loaders/GLTFLoader.js"), import("three/addons/loaders/DRACOLoader.js"), import("three/addons/environments/RoomEnvironment.js")]);
+  const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
+  const gltf = new GLTFLoader().setDRACOLoader(draco);
+  const pmrem = new THREE.PMREMGenerator(renderer), room = pmrem.fromScene(new RoomEnvironment(), .04).texture; pmrem.dispose();
+  // a soft dark patch on the stones under each: it is what sets his feet on the path
+  const sc = document.createElement("canvas"); sc.width = sc.height = 128;
+  const sg = sc.getContext("2d"), grad = sg.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, `rgba(0,0,0,${SHADE.dark})`); grad.addColorStop(.4, `rgba(0,0,0,${SHADE.dark * .62})`); grad.addColorStop(.75, `rgba(0,0,0,${SHADE.dark * .2})`); grad.addColorStop(1, "rgba(0,0,0,0)");
+  sg.fillStyle = grad; sg.fillRect(0, 0, 128, 128);
+  const shadeTex = new THREE.CanvasTexture(sc);
+  const sky = new THREE.HemisphereLight(0x6f84c8, 0x3a2a22, LIGHT.sky), key = new THREE.DirectionalLight(0xffb880, LIGHT.key), rim = new THREE.DirectionalLight(0xff6a30, LIGHT.rim);
+  key.position.set(.6, 2.6, 3); rim.position.set(0, 3.4, -5);
+  for (const l of [sky, key, rim]) { l.userData.full = l.intensity; lamps.push(l); scene.add(l); }
+  await Promise.all(GUARDS.map(async (G) => {
+    const g = await gltf.loadAsync(G.file), body = g.scene, mats = new Set();
+    body.position.set(G.x, 0, -G.z); body.rotation.y = G.turn;
+    body.traverse((o) => {
+      if (!o.isMesh) return;
+      o.frustumCulled = false; o.renderOrder = ORDER.guard;
+      for (const m of [].concat(o.material)) {      // drawn in the pictures' own order (after the gate, before him), solid among themselves
+        m.transparent = true; m.depthTest = m.depthWrite = true; m.opacity = 0; m.envMap = room; m.envMapIntensity = LIGHT.room; mats.add(m);
+        for (const t of [m.map, m.roughnessMap]) if (t) t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      }
+    });
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(SHADE.wide, SHADE.deep), new THREE.MeshBasicMaterial(flat({ map: shadeTex, opacity: 0 })));
+    shade.rotation.x = -Math.PI / 2; shade.position.set(G.x, .004, -G.z + SHADE.toward); shade.renderOrder = ORDER.shade; shade.frustumCulled = false;
+    const mixer = new THREE.AnimationMixer(body), named = (n) => g.animations.find((a) => a.name === n);
+    const idle = named("idle") || g.animations[0], step = named("dance");
+    const stand = idle ? mixer.clipAction(idle) : null, dance = stand && step ? mixer.clipAction(step) : null;
+    if (stand) { stand.play(); mixer.setTime(G.at); }
+    if (dance) { dance.setLoop(THREE.LoopOnce, 1); dance.clampWhenFinished = true; }      // at its end he holds the last pose while the stand comes back
+    const marks = MARKS.map((n) => body.getObjectByName(n)).filter(Boolean);
+    const me = { G, body, shade, mixer, mats: [...mats], show: 0, stand, dance, dancing: false, settle: 0, hips: body.getObjectByName("mixamorigHips"), marks, pts: Array.from({ length: marks.length + 1 }, () => new THREE.Vector3()) };
+    mixer.addEventListener("finished", (e) => { if (e.action === dance) setDance(me, false); });
+    scene.add(shade, body); guards.push(me);
+  }));
+  draco.dispose();
+  standGuards();
+}
+function standGuards() { for (const g of guards) g.body.visible = g.shade.visible = wide; }      // a narrow window has no room for them beside me
+let guardsAsked = false;
+function wantGuards() {                                      // they are fetched only where they can be seen (not on a phone held upright)
+  if (!wide || guardsAsked) return;
+  guardsAsked = true;
+  makeGuards().catch((err) => console.warn("The guards did not load:", err));      // the place stands without them
+}
+
 /* ------------------------------------------------------------------ his name, lettered on the gate's two posts */
 // Black capitals one under another down each post, turned to the post's own lean, standing on the gate's sheet (a hair
 // in front of it), so they move with the gate and he passes in front of them.
@@ -199,6 +288,8 @@ function layOut() {
   wide = a >= .8 && innerWidth > 760;                    // narrower than that the posts leave the window: the page's own lettering carries the name
   document.body.classList.toggle("tall", !wide);
   for (const m of inks) m.visible = wide;
+  if (document.body.classList.contains("ready")) wantGuards();
+  standGuards();
 }
 addEventListener("resize", layOut);
 
@@ -248,23 +339,42 @@ const S = {
 const used = () => { if (!S.used) { S.used = true; ui.hint.classList.add("gone"); } };
 // Sound: this world's own song (his pick, 2026-12-03: Nujabes, "Luv(sic)", the song of his intro video); his clip is
 // always silent.
-const music = new Audio("sound/music.mp3"); music.loop = true; music.preload = "auto"; music.volume = 0;
+/* Phones (his note, 2026-12-03: "the sounds all play together on the phone"). An iPhone does not let a page set how loud
+   a song is: what is written to its volume is ignored and it always reads 1. Inside the travelling page all three songs
+   are started on the first tap and were kept apart by volume alone, so there all three were heard at once, at full
+   loudness. FADES says whether this browser can fade. Where it cannot, a song is simply on or off (stopped and silenced
+   while another world is on screen), and it is played from a copy that already has the page's quiet level in the file
+   (sound/music_quiet.mp3). Adding ?nofade to the address makes any browser behave that way, for checking. */
+const FADES = (() => {
+  try { if (/[?&]nofade\b/.test(location.search) || /[?&]nofade\b/.test(parent.location.search)) return false; } catch (e) { /* held by a page from elsewhere */ }
+  const a = document.createElement("audio"); a.volume = .5; return a.volume === .5;
+})();
+const music = new Audio(FADES ? "sound/music.mp3" : "sound/music_quiet.mp3"); music.loop = true; music.preload = "auto"; if (FADES) music.volume = 0;
 const MUSIC = { level: .16 };      // quiet, and level with the other worlds' songs (this file is -10.5 LUFS)
 let musicOn = false;
 function startMusic() {
   if (musicOn || document.hidden || (HOST.embedded && !HOST.entered)) return;      // inside the travelling page: not before its way in has been clicked
-  music.muted = S.muted;
-  music.play().then(() => { musicOn = true; for (const type of ["pointerdown", "keydown"]) removeEventListener(type, startMusic, true); }).catch(() => {});   // refused until the first click, tap or key
+  music.muted = S.muted || (!FADES && !audible());       // where it cannot be faded, a song that is not to be heard yet starts silenced (the tap still unlocks it) and is stopped at once
+  music.play().then(() => { musicOn = true; for (const type of ["pointerdown", "keydown"]) removeEventListener(type, startMusic, true); sound(0); }).catch(() => {});   // refused until the first click, tap or key
 }
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, startMusic, true);
-document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else music.play().catch(() => {}); });
-function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = S.muted; }
+document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else if (FADES) music.play().catch(() => {}); else sound(0); });
+if (!FADES) for (const type of ["pointerdown", "touchend"]) addEventListener(type, () => { if (musicOn) sound(0); }, true);      // should the phone refuse to start a song by itself on arriving here, the next tap starts it
+function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = S.muted; if (!FADES && musicOn) sound(0); }
 ui.mute.addEventListener("click", (e) => { e.stopPropagation(); S.muted = !S.muted; setSound(); if (HOST.onMute) HOST.onMute(S.muted); });
 /* The travelling page (../site) holds this world in a frame and drives it through this: asleep = another world is on
    screen (nothing is drawn here and the song stops); gain = how much of the song is heard while the next world opens;
    onMute = it is told when sound is switched off here, so the other worlds follow. Opened alone, the page ignores all of it. */
-const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null };
+const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null, driven: false };      // driven: the travelling page calls sound() itself every frame (a hidden frame's own clock may be slowed by the browser)
+const audible = () => !HOST.asleep && HOST.gain >= .5;      // without fades: is this world's song the one to be heard now
 function sound(dt) {
+  if (!FADES) {                           // on or off (see FADES above)
+    if (!musicOn || document.hidden) return;
+    const on = audible();
+    music.muted = S.muted || !on;
+    if (on && music.paused) music.play().catch(() => {}); else if (!on && !music.paused) music.pause();
+    return;
+  }
   music.volume = clamp(damp(music.volume, musicOn && !HOST.asleep ? MUSIC.level * HOST.gain : 0, 1.6, dt));
   if (!musicOn || document.hidden) return;
   if (HOST.asleep) { if (music.volume < .004 && !music.paused) music.pause(); }
@@ -286,27 +396,56 @@ function play(on) {
 
 /* ------------------------------------------------------------------ pointer */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-function pick() {
+function overGuard() {                 // the samurai whose box the pointer is in, if any
+  if (!wide) return null;
+  for (const g of guards) {
+    if (!g.dance || g.show < .5 || g.marks.length < 4) continue;
+    const b = boxOf(guardPts(g), 8);
+    if (S.px >= b.x && S.px <= b.x + b.w && S.py >= b.y && S.py <= b.y + b.h) return g;
+  }
+  return null;
+}
+function pick() {                      // "him" (me), one of the guards, or nothing
   if (!S.inside || !him) return null;
   ndc.set(S.px / innerWidth * 2 - 1, -(S.py / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObject(him)[0];
-  if (!hit || !hit.uv) return null;
-  if (S.playing) return "him";          // while he moves the still's outline no longer fits: anywhere on his card counts
-  const x = Math.floor(hit.uv.x * (himAlpha.w - 1)), y = Math.floor((1 - hit.uv.y) * (himAlpha.h - 1));
-  return himAlpha.d[(y * himAlpha.w + x) * 4 + 3] > 60 ? "him" : null;
+  if (hit && hit.uv && !S.playing) {    // standing still I am in front of them: my own outline comes first
+    const x = Math.floor(hit.uv.x * (himAlpha.w - 1)), y = Math.floor((1 - hit.uv.y) * (himAlpha.h - 1));
+    if (himAlpha.d[(y * himAlpha.w + x) * 4 + 3] > 60) return "him";
+  }
+  // while my clip plays the still's outline no longer fits and anywhere on my card counts as me; the card is wider
+  // than I am and reaches over the samurai, so they are asked first
+  return overGuard() || (hit && hit.uv && S.playing ? "him" : null);
 }
 canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = e.clientX / innerWidth * 2 - 1; S.my = e.clientY / innerHeight * 2 - 1; });
 canvas.addEventListener("pointerleave", () => { S.inside = false; });
 canvas.addEventListener("click", (e) => {
-  if (S.playing) return play(false);
   S.px = e.clientX; S.py = e.clientY; S.inside = true;      // a tap gives no pointer move first: pick where the click itself landed
-  if (pick() === "him") play(true);
+  const on = pick();
+  if (on && on !== "him") return setDance(on, !on.dancing);      // a samurai: he dances, or stops; my clip goes on as it was
+  if (S.playing) return play(false);
+  if (on === "him") play(true);
 });
 addEventListener("wheel", (e) => { if (HOST.embedded) return; S.walk = clamp(S.walk + e.deltaY * .0011); used(); }, { passive: true });      // in the travelling page the wheel travels
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && S.playing) play(false);
   else if ((e.key === " " || e.key === "Enter") && !(e.target instanceof HTMLElement && e.target.closest("button, a"))) { e.preventDefault(); play(!S.playing); }
 });
+
+/* ------------------------------------------------------------------ the pointer: a record, turning while the song plays */
+// His ask (2026-12-03): the pointer as a spinning record, for the song that plays here. The disc is drawn by the theme
+// (.disc); this moves it with the mouse and turns it: 33 1/3 turns a minute while the song is heard, running down
+// like a platter when the sound goes off. A finger has no pointer, so it gets none.
+const disc = document.getElementById("disc"), platter = disc.firstElementChild;
+const RPM = 100 / 3;
+let spin = 0, turned = 0;
+addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch") return;
+  disc.style.translate = `${e.clientX}px ${e.clientY}px`;
+  if (!disc.classList.contains("on")) { disc.classList.add("on"); document.body.classList.add("disc-on"); }
+  disc.classList.toggle("live", e.target instanceof Element && !!e.target.closest("a, button"));
+});
+document.documentElement.addEventListener("pointerleave", () => disc.classList.remove("on"));
 
 /* ------------------------------------------------------------------ every frame */
 const _p = new THREE.Vector3();
@@ -322,7 +461,7 @@ const clock = new THREE.Clock();
 let T = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), .05);
-  sound(dt);
+  if (!HOST.driven) sound(dt);
   if (HOST.asleep) return requestAnimationFrame(frame);      // another world is on screen
   T += dt;
 
@@ -354,13 +493,27 @@ function frame() {
   if (glow) { glow.material.uniforms.uTime.value = CALM ? 0 : T; glow.material.uniforms.uScale.value = U * renderer.getPixelRatio(); glow.material.uniforms.uPow.value = (1 - dm) * (1 + 1.3 * relit); }
   if (flies) { flies.material.uniforms.uTime.value = CALM ? 2 : T; flies.material.uniforms.uSize.value = .09 * F * U * renderer.getPixelRatio(); }      // each one's soft light, 9 cm across where it is
   for (const m of inks) m.material.uniforms.uShow.value = damp(m.material.uniforms.uShow.value, INK.show, 2.2, dt);
+  for (const l of lamps) l.intensity = l.userData.full * (1 - dm * .96);
+  for (const g of guards) {
+    if (!CALM || g.dancing || g.settle > 0) g.mixer.update(dt);      // where motion is to be spared they stand still, but a dance that was asked for is danced
+    if (g.settle > 0) g.settle -= dt;
+    if (g.hips) { g.hips.getWorldPosition(_p); g.shade.position.x = _p.x; g.shade.position.z = _p.z + SHADE.toward; }      // the dark patch stays under him as he moves
+    if (g.show < 1) { g.show = Math.min(1, g.show + dt / .9); for (const m of g.mats) m.opacity = g.show; g.shade.material.opacity = g.show; }      // they come out of the dark once loaded
+    for (const m of g.mats) m.envMapIntensity = LIGHT.room * (1 - dm * .96);
+  }
+
+  // --- the record at the pointer turns with the song
+  const heard = musicOn && !S.muted && !music.paused && !CALM;
+  spin = damp(spin, heard ? RPM * 6 : 0, heard ? 3 : 1.3, dt);      // degrees a second
+  if (spin > .05) { turned = (turned + spin * dt) % 360; platter.style.rotate = `${turned.toFixed(1)}deg`; }
 
   // --- what the pointer is on
   S.hover = pick();
 
   // --- the focus box: small at the pointer, opening round him
   let target = { x: S.px - 22, y: S.py - 22, w: 44, h: 44 }, text = "", rate = 26;
-  if (S.playing) { target = boxOf(himPts, 22); text = "Stop"; rate = 9; }
+  if (S.hover && S.hover !== "him") { target = boxOf(guardPts(S.hover), 16); text = S.hover.dancing ? "Stop" : "Dance"; rate = S.hover.dancing ? 13 : 11; }      // a samurai: the box keeps up with him while he dances
+  else if (S.playing) { target = boxOf(himPts, 22); text = "Stop"; rate = 9; }
   else if (S.hover === "him") { target = boxOf(himPts, 14); text = "Play"; rate = 11; }
   const b = S.box; for (const key of ["x", "y", "w", "h"]) b[key] = damp(b[key], target[key], rate, dt);
   ui.focus.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px)`; ui.focus.style.width = `${b.w.toFixed(1)}px`; ui.focus.style.height = `${b.h.toFixed(1)}px`;
@@ -393,10 +546,11 @@ function frame() {
     setSound(); startMusic();
     document.body.classList.add("ready");
     requestAnimationFrame(frame);
+    wantGuards();
   } catch (err) {
     ui.load.classList.add("failed"); ui.load.textContent = `The shrine did not load (${err.message}). Open this page through the local preview, not as a file.`;
     console.error(err);
   }
 })();
-window.__world = { S, camera, clip, play, scene, music, dim, inks, INK, him: () => him, himPts: () => himPts, gate: () => gate, dip: () => { dip = 0; dipCut = false; },
-  HOST, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); } };   // for checking in the console
+window.__world = { S, camera, clip, play, scene, music, dim, inks, INK, guards, lamps, GUARDS, LIGHT, him: () => him, himPts: () => himPts, gate: () => gate, dip: () => { dip = 0; dipCut = false; },
+  HOST, FADES, sound, frame, startMusic, setDance, guardPts, boxOf, pick, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); for (const g of guards) setDance(g, false); } };   // for checking in the console

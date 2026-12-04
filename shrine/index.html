@@ -45,6 +45,9 @@ body.ready .focus { opacity: 1; }
 .focus span { position: absolute; left: 0; bottom: 100%; white-space: nowrap; }
 .focus.under span { bottom: auto; top: 100%; }         /* no room above the box: the label goes under it */
 .focus.in span { bottom: 0; left: 30px; }              /* no room under it either: inside, at its foot */
+/* the pointer a world draws itself (this one: a record), at the real pointer; shown once a mouse has moved (world.js) */
+.disc { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; }
+.disc.on { opacity: 1; }
 
 .load { position: fixed; inset: 0; display: grid; place-items: center; transition: opacity .6s; pointer-events: none; }
 body.ready .load { opacity: 0; }
@@ -52,7 +55,7 @@ body.ready .load { opacity: 0; }
 @media (max-width: 760px) { .links, .hint { display: none !important; } }   /* whatever the theme lays them out as */
 </style>
 <link rel="stylesheet" href="theme.css">
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
 <body>
 <canvas id="world" aria-label="A shrine in Kyoto at night: a tall vermilion gate, the lit shrine building behind it. I stand still under the gate in a black kimono; the place moves with the pointer."></canvas>
@@ -89,6 +92,7 @@ body.ready .load { opacity: 0; }
 </div>
 
 <div class="focus" id="focus"><b></b><b></b><b></b><b></b><span></span></div>
+<div class="disc" id="disc" aria-hidden="true"><i></i></div>
 <p class="load" id="load"><span>Loading the shrine</span></p>
 
 <script type="module" src="world.js"></script>

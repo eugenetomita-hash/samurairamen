@@ -393,28 +393,48 @@ screens.forEach((s) => {
   ui.list.append(li); s.li = li;
 });
 const used = () => { if (!S.used) { S.used = true; ui.hint.classList.add("gone"); } };
+const TAP = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";      // what a visitor does to close a video: a finger taps
 
 /* Background music (his pick, 2026-12-03): the song from 0:26 on, going round. A browser lets a page make sound only after
    the visitor has clicked, tapped or pressed a key on it, so the song starts at the first of those (at once where the
    browser allows it). It drops low while one of the work videos plays with its own sound, and stops while the page is hidden. */
-const music = new Audio("sound/music.mp3"); music.loop = true; music.preload = "auto"; music.volume = 0;
+/* Phones (his note, 2026-12-03: "the sounds all play together on the phone"). An iPhone does not let a page set how loud
+   a song is: what is written to its volume is ignored and it always reads 1. Inside the travelling page all three songs
+   are started on the first tap and were kept apart by volume alone, so there all three were heard at once, at full
+   loudness. FADES says whether this browser can fade. Where it cannot, a song is simply on or off (stopped and silenced
+   while another world is on screen), and it is played from a copy that already has the page's quiet level in the file
+   (sound/music_quiet.mp3). Adding ?nofade to the address makes any browser behave that way, for checking. */
+const FADES = (() => {
+  try { if (/[?&]nofade\b/.test(location.search) || /[?&]nofade\b/.test(parent.location.search)) return false; } catch (e) { /* held by a page from elsewhere */ }
+  const a = document.createElement("audio"); a.volume = .5; return a.volume === .5;
+})();
+const music = new Audio(FADES ? "sound/music.mp3" : "sound/music_quiet.mp3"); music.loop = true; music.preload = "auto"; if (FADES) music.volume = 0;
 const MUSIC = { level: .14, low: .02 };      // its loudness (quiet, and level with the other worlds' songs: this file is the loudest of the three, -9.4 LUFS); and under a work video
 let musicOn = false;
 function startMusic() {
   if (musicOn || document.hidden || (HOST.embedded && !HOST.entered)) return;      // inside the travelling page: not before its way in has been clicked
-  music.muted = S.muted;
-  music.play().then(() => { musicOn = true; for (const type of ["pointerdown", "keydown"]) removeEventListener(type, startMusic, true); }).catch(() => {});
+  music.muted = S.muted || (!FADES && !audible());       // where it cannot be faded, a song that is not to be heard yet starts silenced (the tap still unlocks it) and is stopped at once
+  music.play().then(() => { musicOn = true; for (const type of ["pointerdown", "keydown"]) removeEventListener(type, startMusic, true); sound(0); }).catch(() => {});
 }
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, startMusic, true);
-document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else music.play().catch(() => {}); });
+document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else if (FADES) music.play().catch(() => {}); else sound(0); });
+if (!FADES) for (const type of ["pointerdown", "touchend"]) addEventListener(type, () => { if (musicOn) sound(0); }, true);      // should the phone refuse to start a song by itself on arriving here, the next tap starts it
 
-function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; rushSound.muted = music.muted = S.muted; if (S.open && S.open.video) S.open.video.muted = S.muted; }
+function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; rushSound.muted = music.muted = S.muted; if (S.open && S.open.video) S.open.video.muted = S.muted; if (!FADES && musicOn) sound(0); }
 ui.mute.addEventListener("click", (e) => { e.stopPropagation(); S.muted = !S.muted; setSound(); if (HOST.onMute) HOST.onMute(S.muted); });
 /* The travelling page (../site) holds this world in a frame and drives it through this: asleep = another world is on
    screen (nothing is drawn here and the song stops); gain = how much of the song is heard while the next world opens;
    onMute = it is told when sound is switched off here, so the other worlds follow. Opened alone, the page ignores all of it. */
-const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null };
+const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null, driven: false };      // driven: the travelling page calls sound() itself every frame (a hidden frame's own clock may be slowed by the browser)
+const audible = () => !HOST.asleep && HOST.gain >= .5 && !S.open;      // without fades: is this world's song the one to be heard now (not under a work video: it cannot be turned down there)
 function sound(dt) {
+  if (!FADES) {                           // on or off (see FADES above)
+    if (!musicOn || document.hidden) return;
+    const on = audible();
+    music.muted = S.muted || !on;
+    if (on && music.paused) music.play().catch(() => {}); else if (!on && !music.paused) music.pause();
+    return;
+  }
   music.volume = clamp(damp(music.volume, musicOn && !HOST.asleep ? (S.open ? MUSIC.low : MUSIC.level) * HOST.gain : 0, S.open ? 4 : 1.6, dt));
   if (!musicOn || document.hidden) return;
   if (HOST.asleep) { if (music.volume < .004 && !music.paused) music.pause(); }
@@ -479,7 +499,7 @@ const clock = new THREE.Clock();
 let T = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), .05);
-  sound(dt);
+  if (!HOST.driven) sound(dt);
   if (HOST.asleep) return requestAnimationFrame(frame);      // another world is on screen
   T += dt;
   const openK = Math.max(...screens.map((s) => s.k));
@@ -504,7 +524,7 @@ function frame() {
     if (!rushSoundOn && rush < 0 && !swap.paused && swap.duration - swap.currentTime <= RUSH_SOUND.lead) {
       rushSoundOn = true; rushSound.currentTime = 0; rushSound.volume = RUSH_SOUND.volume; rushSound.muted = S.muted; rushSound.play().catch(() => {});
     }
-  } else if (!rushSound.paused) { rushSound.volume = Math.max(0, rushSound.volume - dt * 7); if (rushSound.volume <= 0) rushSound.pause(); }      // stopped mid-sound: a quick fade
+  } else if (!rushSound.paused) { if (FADES) { rushSound.volume = Math.max(0, rushSound.volume - dt * 7); if (rushSound.volume <= 0) rushSound.pause(); } else rushSound.pause(); }      // stopped mid-sound: a quick fade (cut, where there are no fades)
   if (rush >= 0) {
     rush += dt;
     if (!rushCut && rush >= RUSH.cut) { rushCut = true; rushSoundOn = false; swap.currentTime = 0; swap.play().catch(() => {}); }
@@ -555,7 +575,7 @@ function frame() {
 
   // --- the focus box: small at the pointer, opening round whatever can be played
   let target = { x: S.px - 22, y: S.py - 22, w: 44, h: 44 }, text = "", rate = 26;
-  if (S.open) { target = boxOf(corners(S.open.mesh, S.open.w, S.open.h), 14); text = `${S.open.label}. Click to close`; rate = 9; }
+  if (S.open) { target = boxOf(corners(S.open.mesh, S.open.w, S.open.h), 14); text = `${S.open.label}. ${TAP} to close`; rate = 9; }
   else if (S.mix > .3) { target = boxOf(framePts, -6); text = "The swap, as filmed. Click to stop"; rate = 9; }
   else if (S.hover === "him") { target = boxOf(himPts, 16); text = "Play the swap"; rate = 11; }
   else if (S.hover) { target = boxOf(corners(S.hover.mesh, S.hover.w, S.hover.h), 12); text = S.hover.label; rate = 11; }
@@ -606,4 +626,4 @@ function frame() {
   }
 })();
 window.__world = { S, screens, camera, swap, playSwap, openScreen, scene, RUSH, setRush, rushSound, music, MUSIC,
-  HOST, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.open) openScreen(null); if (S.playing) playSwap(false); } };   // for checking in the console
+  HOST, FADES, sound, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.open) openScreen(null); if (S.playing) playSwap(false); } };   // for checking in the console
