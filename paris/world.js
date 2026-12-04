@@ -290,6 +290,116 @@ addEventListener("keydown", (e) => {
   else if ((e.key === " " || e.key === "Enter") && !(e.target instanceof HTMLElement && e.target.closest("button, a"))) { e.preventDefault(); play(!S.playing); }
 });
 
+/* ------------------------------------------------------------------ the brush: the pointer leaves a stroke of the tower's gold, which dries away */
+// His ask (2026-12-03): wherever the pointer moves it leaves a paint trail that fades. (The pointer itself is a small
+// gold dot, theme.css: he had a paintbrush drawn first and did not like it.)
+// A stroke is one ribbon, drawn over the finished picture by the same renderer. Across it lie the brush's bristles (a
+// small map made once, below): each carries its own amount of paint and its own gold, so the stroke has streaks. A
+// slow hand lays a wide, full stroke; a fast one a thin, dry one, where only the fullest bristles leave a mark. As a
+// stroke ages it dries the same way, breaking into streaks while it fades, oldest end first. Only a mouse or pen
+// paints (a finger swipes to travel), and nothing is painted for someone who asked for less motion.
+const PAINT = { life: 1.6, wide: 28, thin: 12, fast: 2.6, ease: 30, rest: .28, jump: 300, step: 3, grain: 380, max: 6000 };
+// seconds a stroke lasts; its width in px under a slow hand and under a fast one; px per ms that counts as fast; px of
+// travel over which the width follows the speed; seconds of stillness, or px in one move, that end a stroke; least px
+// between its points; px of stroke per turn of the bristle map; most points drawn at once
+function bristleMap() {
+  // across (x) the brush's bristles, along (y) one turn of the stroke; red = how much paint, green = which gold
+  const W = 64, H = 256, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+  let seed = 20261203; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const hairs = []; let sum = 0;
+  for (let i = 0; i < 9; i++) { const wide = .55 + rnd() * 1.1; hairs.push({ from: sum, wide, load: .58 + rnd() * .42, tint: rnd(), p1: rnd() * 6.2832, p2: rnd() * 6.2832, f1: 1 + Math.floor(rnd() * 2), f2: 3 + Math.floor(rnd() * 4) }); sum += wide; }
+  for (let y = 0; y < H; y++) {
+    const v = y / H * 6.2832;
+    for (let x = 0; x < W; x++) {
+      const u = (x + .5) / W, h = hairs.findLast((k) => k.from <= u * sum), within = (u * sum - h.from) / h.wide;
+      const drift = .5 + .5 * (.62 * Math.sin(v * h.f1 + h.p1) + .38 * Math.sin(v * h.f2 + h.p2));      // the bristle's paint comes and goes along the stroke
+      const full = .32 + .68 * Math.pow(Math.sin(within * Math.PI), .7);                                     // fullest along its middle, thin between two bristles
+      const edge = .4 + .6 * clamp(Math.min(u, 1 - u) / .1);                                               // less at the brush's sides
+      const i = (y * W + x) * 4;
+      d[i] = 255 * h.load * (.45 + .55 * drift) * full * edge; d[i + 1] = 255 * clamp(h.tint * .75 + drift * .25); d[i + 2] = 0; d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t;
+}
+const pPos = new THREE.BufferAttribute(new Float32Array(PAINT.max * 6), 3), pUv = new THREE.BufferAttribute(new Float32Array(PAINT.max * 4), 2), pInk = new THREE.BufferAttribute(new Float32Array(PAINT.max * 6), 3);
+const paintGeo = new THREE.BufferGeometry();
+for (const [name, at] of [["position", pPos], ["uv", pUv], ["ink", pInk]]) { at.setUsage(THREE.DynamicDrawUsage); paintGeo.setAttribute(name, at); }
+{ // two corners per point, left and right of the stroke; every pair is joined to the next
+  const ix = new Uint16Array((PAINT.max - 1) * 6);
+  for (let i = 0; i < PAINT.max - 1; i++) ix.set([i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2], i * 6);
+  paintGeo.setIndex(new THREE.BufferAttribute(ix, 1)); paintGeo.setDrawRange(0, 0);
+}
+const paintMat = new THREE.ShaderMaterial({
+  uniforms: { map: { value: bristleMap() }, gold: { value: new THREE.Color("#ffc45c") }, pale: { value: new THREE.Color("#fff0cf") }, deep: { value: new THREE.Color("#c4761a") } },
+  vertexShader: `
+    attribute vec3 ink;      // how much is left (it fades with age), how dry it is (speed and age), how far into a round end
+    varying vec2 vUv; varying vec3 vInk;
+    void main() { vUv = uv; vInk = ink; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `
+    uniform sampler2D map; uniform vec3 gold; uniform vec3 pale; uniform vec3 deep;
+    varying vec2 vUv; varying vec3 vInk;
+    void main() {
+      float across = vUv.x * 2. - 1.;
+      float body = 1. - smoothstep(.9, 1., across * across + vInk.z * vInk.z);      // round at its ends; its sides are as ragged as the outer bristles
+      vec4 hair = texture2D(map, vUv);
+      float cut = mix(.15, .62, vInk.y);                                             // the drier, the fewer bristles leave a mark
+      vec3 c = mix(deep, gold, smoothstep(.1, .45, hair.g)); c = mix(c, pale, smoothstep(.62, .95, hair.g));
+      gl_FragColor = vec4(c, smoothstep(cut, cut + .14, hair.r) * body * vInk.x);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+});
+const paintScene = new THREE.Scene(), paintCam = new THREE.OrthographicCamera(0, innerWidth, 0, innerHeight, -1, 1);      // in screen px, y down
+{ const m = new THREE.Mesh(paintGeo, paintMat); m.frustumCulled = false; paintScene.add(m); }
+addEventListener("resize", () => { paintCam.right = innerWidth; paintCam.bottom = innerHeight; paintCam.updateProjectionMatrix(); });
+
+let strokes = [], lifted = true;      // strokes: lists of points { x, y, t, w, nx, ny, d } = where, when, how wide, which way is across, how far along the stroke
+function paintPoint(x, y, now) {
+  const s = strokes[strokes.length - 1], last = s && s[s.length - 1];
+  const dx = last ? x - last.x : 0, dy = last ? y - last.y : 0, d = Math.hypot(dx, dy);
+  if (!last || lifted || now - last.t > PAINT.rest || d > PAINT.jump) { lifted = false; strokes.push([{ x, y, t: now, w: PAINT.thin, nx: 0, ny: 0, d: Math.random() * PAINT.grain }]); return; }
+  if (d < PAINT.step) return;
+  const v = d / Math.max(1, (now - last.t) * 1000), want = PAINT.wide + (PAINT.thin - PAINT.wide) * smooth(v / PAINT.fast);
+  const nx = -dy / d, ny = dx / d;
+  if (s.length === 1) { last.nx = nx; last.ny = ny; }
+  else { const mx = last.nx + nx, my = last.ny + ny, m = Math.hypot(mx, my); if (m > .2) { last.nx = mx / m; last.ny = my / m; } }      // the point before turns half way toward the new direction: no kink in the ribbon
+  s.push({ x, y, t: now, w: last.w + (want - last.w) * (1 - Math.exp(-d / PAINT.ease)), nx, ny, d: last.d + d });
+}
+addEventListener("pointermove", (e) => {
+  if (CALM || e.pointerType === "touch") return;
+  const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];      // every place the hand passed since the last frame, not only the last one: a fast stroke stays round
+  if (all.length > 1) for (const c of all) paintPoint(c.clientX, c.clientY, (c.timeStamp || e.timeStamp) / 1000); else paintPoint(e.clientX, e.clientY, e.timeStamp / 1000);
+});
+document.documentElement.addEventListener("pointerleave", () => { lifted = true; });
+function paintDraw(now) {
+  // lays every living stroke into the ribbon; says whether there is anything to draw
+  if (!strokes.length) { if (paintGeo.drawRange.count) paintGeo.setDrawRange(0, 0); return false; }
+  for (const s of strokes) { let gone = 0; while (gone < s.length - 1 && now - s[gone + 1].t > PAINT.life) gone++; if (gone) s.splice(0, gone); }
+  strokes = strokes.filter((s) => now - s[s.length - 1].t <= PAINT.life);
+  const P = pPos.array, U = pUv.array, K = pInk.array; let n = 0, hw = 0, ink = 0, dry = 0;
+  const pair = (x, y, nx, ny, v, a, e) => {
+    let i = n * 6; P[i] = x - nx * hw; P[i + 1] = y - ny * hw; P[i + 2] = 0; P[i + 3] = x + nx * hw; P[i + 4] = y + ny * hw; P[i + 5] = 0;
+    K[i] = K[i + 3] = a; K[i + 1] = K[i + 4] = dry; K[i + 2] = K[i + 5] = e;
+    i = n * 4; U[i] = 0; U[i + 2] = 1; U[i + 1] = U[i + 3] = v / PAINT.grain; n++;
+  };
+  const read = (p) => { const k = clamp(1 - (now - p.t) / PAINT.life); hw = p.w * (.66 + .34 * k) / 2; ink = smooth(k / .65); dry = clamp((PAINT.wide - p.w) / (PAINT.wide - PAINT.thin) * .42 + Math.pow(1 - k, 1.5) * .8); };
+  for (const s of strokes) {
+    if (s.length < 2 || n + s.length + 4 > PAINT.max) continue;
+    const a = s[0], z = s[s.length - 1];
+    read(a);
+    pair(a.x - a.ny * hw, a.y + a.nx * hw, a.nx, a.ny, a.d - hw, 0, 1);        // nothing between the stroke before and this one
+    pair(a.x - a.ny * hw, a.y + a.nx * hw, a.nx, a.ny, a.d - hw, ink, 1);      // its round start
+    for (const p of s) { read(p); pair(p.x, p.y, p.nx, p.ny, p.d, ink, 0); }
+    pair(z.x + z.ny * hw, z.y - z.nx * hw, z.nx, z.ny, z.d + hw, ink, 1);      // its round end, under the pointer
+    pair(z.x + z.ny * hw, z.y - z.nx * hw, z.nx, z.ny, z.d + hw, 0, 1);
+  }
+  paintGeo.setDrawRange(0, Math.max(0, n - 1) * 6);
+  if (n) { pPos.clearUpdateRanges(); pPos.addUpdateRange(0, n * 6); pPos.needsUpdate = true; pUv.clearUpdateRanges(); pUv.addUpdateRange(0, n * 4); pUv.needsUpdate = true; pInk.clearUpdateRanges(); pInk.addUpdateRange(0, n * 6); pInk.needsUpdate = true; }
+  return n > 1;
+}
+
 /* ------------------------------------------------------------------ every frame */
 const _p = new THREE.Vector3();
 function boxOf(points, pad = 0) {
@@ -350,8 +460,10 @@ function frame() {
   document.body.classList.toggle("aim", !!S.hover || S.playing);
   document.body.classList.toggle("playing", S.playing);
   ui.tc.textContent = tcText(S.playing ? clip.currentTime : T);
+  const wet = paintDraw(performance.now() / 1000);
 
   renderer.render(scene, camera);
+  if (wet) { renderer.autoClear = false; renderer.render(paintScene, paintCam); renderer.autoClear = true; }      // the brush's paint, over the finished picture
   requestAnimationFrame(frame);
 }
 
@@ -379,5 +491,5 @@ function frame() {
 // where the tower's lantern is on the page right now, in CSS pixels (the travelling page's opening starts from it)
 const beaconV = new THREE.Vector3();
 const beacon = () => { camera.updateMatrixWorld(); at(BEACON[0], BEACON[1], FARZ, beaconV).project(camera); return [(beaconV.x + 1) / 2 * innerWidth, (1 - beaconV.y) / 2 * innerHeight]; };
-window.__world = { S, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, him: () => him, himPts: () => himPts,
+window.__world = { S, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, PAINT, paintPoint, strokes: () => strokes, him: () => him, himPts: () => himPts,
   HOST, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); } };   // for checking in the console
