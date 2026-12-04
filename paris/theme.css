@@ -7,6 +7,7 @@ html[data-world="paris"] {
   --paper: #fbf4e4;                    /* the lettering: a cover's white under street light */
   --gold: #ffc45c;                     /* the lit tower: whatever is live */
   --night: 8, 14, 44;                  /* the sky's blue-black, as r, g, b: the shade behind small lettering */
+  --bar: #050918;                      /* the same night, deeper: above and under the picture where it lies across a phone as a band (world.js reads it) */
   --s: max(13px, 1.04vw);
   --m: 2.4vw;                          /* the page's side margin (world.js keeps the name's first letter on it) */
   --edge: 0 0 2px rgba(var(--night), .95), 0 1px 12px rgba(var(--night), .75);
@@ -75,5 +76,21 @@ html[data-world="paris"] {
     & body.tall .copy { bottom: calc(22px + 2.9em); }
     & body.tall .social { bottom: 12px; gap: 1.2em; }
     & body.tall .social a { padding: .8em 0 .5em; }          /* room for a thumb */
+
+    /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok): the picture keeps its wide shape and lies
+       across the middle of the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two
+       edges). My name stays in the picture, behind me. The lines stand in the night above and under it: what this is
+       and what I do over the band, the number and the ask under it, my two accounts at the foot. The clock sits in the
+       picture's corner, as a camera's does. */
+    & body.band .ui::before { display: none; }
+    & body.band .tc { top: calc(var(--band-bottom) - 25px); right: 10px; font-size: 11px; }
+    & body.band .copy { display: contents; }
+    & body.band :is(.lead, .tail) { position: absolute; left: var(--m); right: var(--m); display: grid; gap: .55em; line-height: 1.35; }
+    & body.band .lead { bottom: calc(100% - var(--band-top) + 18px); }
+    & body.band .tail { top: calc(var(--band-bottom) + 18px); }
+    & body.band :is(.issue, .reach) { font-family: var(--display); font-style: italic; font-size: 1.45em; letter-spacing: .01em; }
+    & body.band :is(.what, .open) { font-weight: 400; max-width: 26em; }
+    & body.band .social { right: auto; left: var(--m); bottom: 50px; display: flex; gap: 1.2em; font-weight: 400; }
+    & body.band .social a { padding: .8em 0 .5em; }          /* room for a thumb */
   }
 }

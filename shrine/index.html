@@ -33,8 +33,9 @@ body.ready .ui { opacity: 1; }
 .contact a { user-select: text; }
 .hint.gone { opacity: 0; }
 /* on a wide window his name is lettered on the gate's posts (world.js); the page keeps it for screen readers, and
-   shows it itself when the window is tall (body.tall) */
-body:not(.tall) .logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+   shows it itself when the window is tall (body.tall) or the picture is a phone's band (body.band: the posts are too
+   small to read there) */
+body:not(.tall, .band) .logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* the focus box: a small frame at the pointer that opens round whatever can be played (class "lock" while it holds something) */
 .focus { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }

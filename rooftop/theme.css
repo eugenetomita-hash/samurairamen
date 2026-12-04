@@ -7,6 +7,7 @@ html[data-world="rooftop"] {
   --line: #ff4a52;
   --live: #5cf0ff;
   --ink: 7, 10, 28;                    /* the panels' navy-black, as r, g, b */
+  --bar: #060817;                      /* the same, deeper: above and under the picture where it lies across a phone as a band (world.js reads it) */
   --s: max(12px, 1.02vw);
   --edge: 0 0 2px rgba(4, 4, 12, .95), 0 1px 4px rgba(4, 4, 12, .75);      /* a dark edge, so thin lettering reads over the bright sky */
   --line-glow: 0 0 .6em rgba(255, 50, 64, .75);
@@ -111,5 +112,18 @@ html[data-world="rooftop"] {
     & .list li { padding: .62em .6em .52em; }
     & .more { display: none; }
     & body.open .list, & body.open .list li { pointer-events: none; }
+
+    /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok): the picture keeps its wide shape and lies
+       across the middle of the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two
+       edges), so all four videos are in it again. The list of work hangs under the band; the clock sits in the
+       picture's corner, as a camera's does. For a work video or the swap the band opens to the whole page (body.grown):
+       then the list and the clock are away. */
+    & body.band .ui::before { display: none; }
+    & body.band .tc { top: calc(var(--band-bottom) - 27px); right: 10px; font-size: 12px; }
+    & body.band .list { top: calc(var(--band-bottom) + 14px); bottom: auto; padding: 10px 18px 8px 16px; font-size: 15px; }
+    & body.band .list li { padding: .52em .6em .42em; }
+    & body.grown :is(.tc, .list) { opacity: 0; }
+    & body.grown .list, & body.grown .list li { pointer-events: none; }
+    @media (max-height: 600px) { & body.band .list { top: calc(var(--band-bottom) + 10px); padding: 8px 18px 6px 16px; font-size: 14px; } & body.band .list h3 { display: none; } }      /* a short screen: the four rows alone */
   }
 }

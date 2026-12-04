@@ -45,12 +45,27 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 600);
 camera.rotation.order = "YXZ";
 const ZOOM = 1.07;                      // a little tighter than the picture, so its edges never show
 let U = 1;                              // one pixel of the picture, on screen (at rest)
+/* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok, "it doesn't have to take up the whole entire
+   frame"). There the picture is not cut down to the tall screen, where I filled it, large and soft, with the lettering
+   laid over me: it keeps its wide shape and lies across the middle of the page as a band, with the night's own colour
+   (the theme's --bar) above and under it, where the theme sets the lettering. V is the picture's rectangle on the
+   page, in CSS pixels: everything that used to measure the picture by the window measures it by V. The canvas itself
+   still covers the whole page (so a finger anywhere on it still travels); only the part inside V is drawn on. */
+const V = { x: 0, y: 0, w: innerWidth, h: innerHeight, band: false };
+const BAR = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--bar").trim() || "#000");
 function fit() {
-  const w = innerWidth, h = innerHeight, a = w / h;
-  renderer.setSize(w, h, false);
-  const tanV = a >= PW / PH ? (CX / F) / a : CY / F;      // make the picture cover the window
+  const W = innerWidth, H = innerHeight;
+  V.band = W <= 760 && H >= W * 1.3;
+  V.x = 0; V.w = W; V.h = V.band ? Math.round(W * 9 / 16) : H; V.y = V.band ? Math.round((H - V.h) / 2) : 0;
+  renderer.setSize(W, H, false);
+  renderer.setViewport(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissor(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissorTest(V.band);
+  renderer.setClearColor(V.band ? BAR : 0x000000);
+  const a = V.w / V.h;
+  const tanV = a >= PW / PH ? (CX / F) / a : CY / F;      // make the picture cover its rectangle
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tanV)); camera.zoom = ZOOM; camera.aspect = a; camera.updateProjectionMatrix();
-  U = w / (2 * Math.min(CX, CY * a) / ZOOM);
+  U = V.w / (2 * Math.min(CX, CY * a) / ZOOM);
+  document.body.classList.toggle("band", V.band);
+  const st = document.documentElement.style; st.setProperty("--band-top", `${V.y}px`); st.setProperty("--band-bottom", `${V.y + V.h}px`);      // for the theme: where the band's two edges are
 }
 addEventListener("resize", fit); fit();
 const loader = new THREE.TextureLoader();
@@ -242,7 +257,7 @@ async function makeGuards() {
 }
 function standGuards() { for (const g of guards) g.body.visible = g.shade.visible = wide; }      // a narrow window has no room for them beside me
 let guardsAsked = false;
-function wantGuards() {                                      // they are fetched only where they can be seen (not on a phone held upright)
+function wantGuards() {                                      // they are fetched only where they can be seen (the whole picture: a wide window, or a phone's band)
   if (!wide || guardsAsked) return;
   guardsAsked = true;
   makeGuards().catch((err) => console.warn("The guards did not load:", err));      // the place stands without them
@@ -284,8 +299,7 @@ function makeInk(L) {
   }
 }
 function layOut() {
-  const a = innerWidth / innerHeight;
-  wide = a >= .8 && innerWidth > 760;                    // narrower than that the posts leave the window: the page's own lettering carries the name
+  wide = V.band || (innerWidth / innerHeight >= .8 && innerWidth > 760);      // narrower than that (and not a phone's band) the posts leave the window: the page's own lettering carries the name
   document.body.classList.toggle("tall", !wide);
   for (const m of inks) m.visible = wide;
   if (document.body.classList.contains("ready")) wantGuards();
@@ -407,7 +421,7 @@ function overGuard() {                 // the samurai whose box the pointer is i
 }
 function pick() {                      // "him" (me), one of the guards, or nothing
   if (!S.inside || !him) return null;
-  ndc.set(S.px / innerWidth * 2 - 1, -(S.py / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera);
+  ndc.set((S.px - V.x) / V.w * 2 - 1, -((S.py - V.y) / V.h * 2 - 1)); ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObject(him)[0];
   if (hit && hit.uv && !S.playing) {    // standing still I am in front of them: my own outline comes first
     const x = Math.floor(hit.uv.x * (himAlpha.w - 1)), y = Math.floor((1 - hit.uv.y) * (himAlpha.h - 1));
@@ -417,7 +431,7 @@ function pick() {                      // "him" (me), one of the guards, or noth
   // than I am and reaches over the samurai, so they are asked first
   return overGuard() || (hit && hit.uv && S.playing ? "him" : null);
 }
-canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = e.clientX / innerWidth * 2 - 1; S.my = e.clientY / innerHeight * 2 - 1; });
+canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = clamp((e.clientX - V.x) / V.w * 2 - 1, -1, 1); S.my = clamp((e.clientY - V.y) / V.h * 2 - 1, -1, 1); });
 canvas.addEventListener("pointerleave", () => { S.inside = false; });
 canvas.addEventListener("click", (e) => {
   S.px = e.clientX; S.py = e.clientY; S.inside = true;      // a tap gives no pointer move first: pick where the click itself landed
@@ -451,8 +465,9 @@ document.documentElement.addEventListener("pointerleave", () => disc.classList.r
 const _p = new THREE.Vector3();
 function boxOf(points, pad = 0) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of points) { _p.copy(p).project(camera); const x = (_p.x + 1) / 2 * innerWidth, y = (1 - _p.y) / 2 * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  x0 = Math.max(x0 - pad, 10); y0 = Math.max(y0 - pad, 10); x1 = Math.min(x1 + pad, innerWidth - 10); y1 = Math.min(y1 + pad, innerHeight - 10);
+  for (const p of points) { _p.copy(p).project(camera); const x = V.x + (_p.x + 1) / 2 * V.w, y = V.y + (1 - _p.y) / 2 * V.h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const edge = V.band ? 4 : 10;                          // the box stays on the picture: in a phone's band it does not reach into the lettering above and under it
+  x0 = Math.max(x0 - pad, 10); y0 = Math.max(y0 - pad, V.y + edge); x1 = Math.min(x1 + pad, innerWidth - 10); y1 = Math.min(y1 + pad, V.y + V.h - edge);
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 const tcText = (t) => { const f = Math.floor(t * 24); const p = (n) => String(n).padStart(2, "0"); return `${p(Math.floor(f / 86400))}:${p(Math.floor(f / 1440) % 60)}:${p(Math.floor(f / 24) % 60)}:${p(f % 24)}`; };
@@ -519,13 +534,14 @@ function frame() {
   ui.focus.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px)`; ui.focus.style.width = `${b.w.toFixed(1)}px`; ui.focus.style.height = `${b.h.toFixed(1)}px`;
   if (focusLabel.textContent !== text) focusLabel.textContent = text;
   ui.focus.classList.toggle("lock", !!text);
-  const tight = b.y < innerHeight * .12, roomUnder = b.y + b.h < innerHeight - 64;
+  const tight = b.y - V.y < Math.max(V.h * .12, 34), roomUnder = b.y + b.h < V.y + V.h - 64;      // measured on the picture, so in a phone's band the label stays on it too
   ui.focus.classList.toggle("under", tight && roomUnder); ui.focus.classList.toggle("in", tight && !roomUnder);
   ui.focus.style.visibility = S.inside || S.playing ? "visible" : "hidden";
   document.body.classList.toggle("aim", !!S.hover || S.playing);
   document.body.classList.toggle("playing", S.playing);
   ui.tc.textContent = tcText(S.playing ? clip.currentTime : T);
 
+  if (V.band) { renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true); }      // the bars above and under the band, every frame (the browser does not keep them)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -552,5 +568,5 @@ function frame() {
     console.error(err);
   }
 })();
-window.__world = { S, camera, clip, play, scene, music, dim, inks, INK, guards, lamps, GUARDS, LIGHT, him: () => him, himPts: () => himPts, gate: () => gate, dip: () => { dip = 0; dipCut = false; },
+window.__world = { S, V, camera, clip, play, scene, music, dim, inks, INK, guards, lamps, GUARDS, LIGHT, him: () => him, himPts: () => himPts, gate: () => gate, dip: () => { dip = 0; dipCut = false; },
   HOST, FADES, sound, frame, startMusic, setDance, guardPts, boxOf, pick, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); for (const g of guards) setDance(g, false); } };   // for checking in the console

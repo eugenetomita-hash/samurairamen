@@ -41,11 +41,26 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 600);
 camera.rotation.order = "YXZ";
 const ZOOM = 1.06;                      // a little tighter than the picture, so its edges never show
+/* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok, "it doesn't have to take up the whole entire
+   frame"). There the picture is not cut down to the tall screen, where I filled it and the tower stood on my head: it
+   keeps its wide shape and lies across the middle of the page as a band, with the night's own colour (the theme's
+   --bar) above and under it, where the theme sets the lettering. V is the picture's rectangle on the page, in CSS
+   pixels: everything that used to measure the picture by the window measures it by V. The canvas itself still covers
+   the whole page (so a finger anywhere on it still travels); only the part inside V is drawn on. */
+const V = { x: 0, y: 0, w: innerWidth, h: innerHeight, band: false };
+const BAR = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--bar").trim() || "#000");
 function fit() {
-  const w = innerWidth, h = innerHeight, a = w / h;
-  renderer.setSize(w, h, false);
-  const tanV = a >= PW / PH ? (CX / F) / a : CY / F;      // make the picture cover the window
+  const W = innerWidth, H = innerHeight;
+  V.band = W <= 760 && H >= W * 1.3;
+  V.x = 0; V.w = W; V.h = V.band ? Math.round(W * 9 / 16) : H; V.y = V.band ? Math.round((H - V.h) / 2) : 0;
+  renderer.setSize(W, H, false);
+  renderer.setViewport(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissor(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissorTest(V.band);
+  renderer.setClearColor(V.band ? BAR : 0x000000);
+  const a = V.w / V.h;
+  const tanV = a >= PW / PH ? (CX / F) / a : CY / F;      // make the picture cover its rectangle
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tanV)); camera.zoom = ZOOM; camera.aspect = a; camera.updateProjectionMatrix();
+  document.body.classList.toggle("band", V.band);
+  const st = document.documentElement.style; st.setProperty("--band-top", `${V.y}px`); st.setProperty("--band-bottom", `${V.y + V.h}px`);      // for the theme: where the band's two edges are
 }
 addEventListener("resize", fit); fit();
 const loader = new THREE.TextureLoader();
@@ -139,12 +154,12 @@ function wrap(g, text, max) {
   return best.all;
 }
 function layCover() {
-  const a = innerWidth / innerHeight;
-  wide = a >= .8 && innerWidth > 760;                    // narrower than that he fills the window and the page's own lettering takes over
+  wide = V.band || (innerWidth / innerHeight >= .8 && innerWidth > 760);      // narrower than that (and not a phone's band) he fills the window and the page's own lettering takes over
   document.body.classList.toggle("tall", !wide); cover.visible = wide;
   if (!wide) return;
+  const a = V.w / V.h, small = !V.band;                  // in a phone's band only the name is lettered in the picture: the smaller lines could not be read there, and the page sets them above and under the band
   const half = Math.min(CX, CY * a) / ZOOM, XL = CX - half * (1 - 2 * COVER.margin), XR = CX + half * (1 - 2 * COVER.margin);   // what the window shows of the picture at rest, less the page's side margin
-  const u = innerWidth / (2 * half);                     // one pixel of the picture, on screen
+  const u = V.w / (2 * half);                            // one pixel of the picture, on screen
   const g = coverCanvas.getContext("2d");
   const track = (px) => { if ("letterSpacing" in g) g.letterSpacing = `${(px * .012).toFixed(2)}px`; };
   g.setTransform(1, 0, 0, 1, 0, 0); g.font = FACE.name(100); track(100);
@@ -154,19 +169,19 @@ function layCover() {
   // the smaller lines follow the name's size, but never drop under a readable size on screen
   const iS = Math.max(sz * .2, 15 / u), pS = Math.max(sz * .158, 12.5 / u), rS = Math.max(sz * .27, 19 / u);
   track(0);
-  g.font = FACE.plain(pS); const what = wrap(g, WORDS.what, Math.min(COVER.left - x0 - sz * .1, w1 * sz * .64));
-  g.font = FACE.turn(rS); const reach = wrap(g, WORDS.reach, Math.min(x1 - COVER.right - sz * .2, w2 * sz * .66));
-  g.font = FACE.turn(iS); const open = wrap(g, WORDS.open, w2 * sz * .98);      // over the second word, as the issue line is over the first
+  g.font = FACE.plain(pS); const what = small ? wrap(g, WORDS.what, Math.min(COVER.left - x0 - sz * .1, w1 * sz * .64)) : [];
+  g.font = FACE.turn(rS); const reach = small ? wrap(g, WORDS.reach, Math.min(x1 - COVER.right - sz * .2, w2 * sz * .66)) : [];
+  g.font = FACE.turn(iS); const open = small ? wrap(g, WORDS.open, w2 * sz * .98) : [];      // over the second word, as the issue line is over the first
   const whatY = (i) => COVER.base + sz * .14 + pS * (1.27 + 1.42 * i), reachY = (i) => COVER.base + sz * .13 + rS * (1.04 + 1.15 * i), issueY = COVER.base - cap - sz * .06 - iS * .55;
   const openY = (i) => issueY - iS * 1.15 * (open.length - 1 - i);
-  const top = openY(0) - iS - pad, bottom = Math.max(whatY(what.length - 1) + pS * .4, reachY(reach.length - 1) + rS * .4) + pad, left = x0 - pad, right = x1 + pad;
+  const top = (small ? openY(0) - iS : COVER.base - sz * .9) - pad, bottom = (small ? Math.max(whatY(what.length - 1) + pS * .4, reachY(reach.length - 1) + rS * .4) : COVER.base + sz * .1) + pad, left = x0 - pad, right = x1 + pad;
   const K = Math.min(u * renderer.getPixelRatio() * 1.15, 4096 / (right - left));      // canvas px per plate px: a little over one per screen px
   coverCanvas.width = Math.ceil((right - left) * K); coverCanvas.height = Math.ceil((bottom - top) * K);
   g.setTransform(K, 0, 0, K, -left * K, -top * K); g.clearRect(left, top, right - left, bottom - top);
   g.fillStyle = "#fff"; g.textBaseline = "alphabetic";
   g.font = FACE.name(sz); track(sz); g.textAlign = "left"; g.fillText(WORDS.one, x0, COVER.base); g.fillText(WORDS.two, COVER.right, COVER.base);
   track(0);
-  g.font = FACE.turn(iS); g.fillText(WORDS.issue, x0 + sz * .02, issueY);
+  if (small) { g.font = FACE.turn(iS); g.fillText(WORDS.issue, x0 + sz * .02, issueY); }
   g.font = FACE.plain(pS); what.forEach((line, i) => g.fillText(line, x0 + sz * .02, whatY(i)));
   g.font = FACE.turn(rS); g.textAlign = "right"; reach.forEach((line, i) => g.fillText(line, x1 - sz * .02, reachY(i)));
   g.font = FACE.turn(iS); open.forEach((line, i) => g.fillText(line, x1 - sz * .02, openY(i)));
@@ -289,14 +304,14 @@ function play(on) {
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pick() {
   if (!S.inside || !him) return null;
-  ndc.set(S.px / innerWidth * 2 - 1, -(S.py / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera);
+  ndc.set((S.px - V.x) / V.w * 2 - 1, -((S.py - V.y) / V.h * 2 - 1)); ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObject(him)[0];
   if (!hit || !hit.uv) return null;
   if (S.playing) return "him";          // while he moves the still's outline no longer fits: anywhere on his card counts
   const x = Math.floor(hit.uv.x * (himAlpha.w - 1)), y = Math.floor((1 - hit.uv.y) * (himAlpha.h - 1));
   return himAlpha.d[(y * himAlpha.w + x) * 4 + 3] > 60 ? "him" : null;
 }
-canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = e.clientX / innerWidth * 2 - 1; S.my = e.clientY / innerHeight * 2 - 1; });
+canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = clamp((e.clientX - V.x) / V.w * 2 - 1, -1, 1); S.my = clamp((e.clientY - V.y) / V.h * 2 - 1, -1, 1); });
 canvas.addEventListener("pointerleave", () => { S.inside = false; });
 canvas.addEventListener("click", (e) => {
   if (S.playing) return play(false);
@@ -370,9 +385,10 @@ const paintMat = new THREE.ShaderMaterial({
     }`,
   transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
 });
-const paintScene = new THREE.Scene(), paintCam = new THREE.OrthographicCamera(0, innerWidth, 0, innerHeight, -1, 1);      // in screen px, y down
+const paintScene = new THREE.Scene(), paintCam = new THREE.OrthographicCamera(0, innerWidth, 0, innerHeight, -1, 1);      // in screen px, y down: the page's pixels that the picture's rectangle covers
 { const m = new THREE.Mesh(paintGeo, paintMat); m.frustumCulled = false; paintScene.add(m); }
-addEventListener("resize", () => { paintCam.right = innerWidth; paintCam.bottom = innerHeight; paintCam.updateProjectionMatrix(); });
+const fitPaint = () => { paintCam.left = V.x; paintCam.right = V.x + V.w; paintCam.top = V.y; paintCam.bottom = V.y + V.h; paintCam.updateProjectionMatrix(); };
+addEventListener("resize", fitPaint); fitPaint();
 
 let strokes = [], lifted = true;      // strokes: lists of points { x, y, t, w, nx, ny, d } = where, when, how wide, which way is across, how far along the stroke
 function paintPoint(x, y, now) {
@@ -423,8 +439,9 @@ function paintDraw(now) {
 const _p = new THREE.Vector3();
 function boxOf(points, pad = 0) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of points) { _p.copy(p).project(camera); const x = (_p.x + 1) / 2 * innerWidth, y = (1 - _p.y) / 2 * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  x0 = Math.max(x0 - pad, 10); y0 = Math.max(y0 - pad, 10); x1 = Math.min(x1 + pad, innerWidth - 10); y1 = Math.min(y1 + pad, innerHeight - 10);
+  for (const p of points) { _p.copy(p).project(camera); const x = V.x + (_p.x + 1) / 2 * V.w, y = V.y + (1 - _p.y) / 2 * V.h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const edge = V.band ? 4 : 10;                          // the box stays on the picture: in a phone's band it does not reach into the lettering above and under it
+  x0 = Math.max(x0 - pad, 10); y0 = Math.max(y0 - pad, V.y + edge); x1 = Math.min(x1 + pad, innerWidth - 10); y1 = Math.min(y1 + pad, V.y + V.h - edge);
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 const tcText = (t) => { const f = Math.floor(t * 24); const p = (n) => String(n).padStart(2, "0"); return `${p(Math.floor(f / 86400))}:${p(Math.floor(f / 1440) % 60)}:${p(Math.floor(f / 24) % 60)}:${p(f % 24)}`; };
@@ -460,7 +477,7 @@ function frame() {
   }
   himMat.uniforms.uFlash.value = fl; farMat.uniforms.uFlash.value = stepMat.uniforms.uFlash.value = fl * .55;
   coverMat.uniforms.uShow.value = damp(coverMat.uniforms.uShow.value, .96, 2.2, dt);
-  if (lights) { lights.material.uniforms.uTime.value = CALM ? 0 : T; lights.material.uniforms.uSize.value = 4.2 * renderer.getPixelRatio() * innerHeight / 810; }
+  if (lights) { lights.material.uniforms.uTime.value = CALM ? 0 : T; lights.material.uniforms.uSize.value = 4.2 * renderer.getPixelRatio() * V.h / 810; }
 
   // --- what the pointer is on
   S.hover = pick();
@@ -473,7 +490,7 @@ function frame() {
   ui.focus.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px)`; ui.focus.style.width = `${b.w.toFixed(1)}px`; ui.focus.style.height = `${b.h.toFixed(1)}px`;
   if (focusLabel.textContent !== text) focusLabel.textContent = text;
   ui.focus.classList.toggle("lock", !!text);
-  const tight = b.y < innerHeight * .12, roomUnder = b.y + b.h < innerHeight - 64;
+  const tight = b.y - V.y < Math.max(V.h * .12, 34), roomUnder = b.y + b.h < V.y + V.h - 64;      // measured on the picture, so in a phone's band the label stays on it too
   ui.focus.classList.toggle("under", tight && roomUnder); ui.focus.classList.toggle("in", tight && !roomUnder);
   ui.focus.style.visibility = S.inside || S.playing ? "visible" : "hidden";
   document.body.classList.toggle("aim", !!S.hover || S.playing);
@@ -481,6 +498,7 @@ function frame() {
   ui.tc.textContent = tcText(S.playing ? clip.currentTime : T);
   const wet = paintDraw(performance.now() / 1000);
 
+  if (V.band) { renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true); }      // the bars above and under the band, every frame (the browser does not keep them)
   renderer.render(scene, camera);
   if (wet) { renderer.autoClear = false; renderer.render(paintScene, paintCam); renderer.autoClear = true; }      // the brush's paint, over the finished picture
   requestAnimationFrame(frame);
@@ -509,6 +527,6 @@ function frame() {
 })();
 // where the tower's lantern is on the page right now, in CSS pixels (the travelling page's opening starts from it)
 const beaconV = new THREE.Vector3();
-const beacon = () => { camera.updateMatrixWorld(); at(BEACON[0], BEACON[1], FARZ, beaconV).project(camera); return [(beaconV.x + 1) / 2 * innerWidth, (1 - beaconV.y) / 2 * innerHeight]; };
-window.__world = { S, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, PAINT, paintPoint, strokes: () => strokes, him: () => him, himPts: () => himPts,
+const beacon = () => { camera.updateMatrixWorld(); at(BEACON[0], BEACON[1], FARZ, beaconV).project(camera); return [V.x + (beaconV.x + 1) / 2 * V.w, V.y + (1 - beaconV.y) / 2 * V.h]; };
+window.__world = { S, V, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, PAINT, paintPoint, strokes: () => strokes, him: () => him, himPts: () => himPts,
   HOST, FADES, sound, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); } };   // for checking in the console

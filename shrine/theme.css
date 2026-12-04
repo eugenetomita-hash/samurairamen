@@ -9,6 +9,7 @@ html[data-world="shrine"] {
   --shu: #ff6b2e;                      /* the lit gate: whatever is live */
   --seal: #dd4418;                     /* the same vermilion as ink: the seal */
   --night: 5, 9, 26;                   /* the sky's blue-black, as r, g, b: the shade behind lettering */
+  --bar: #04060f;                      /* the same night, deeper: above and under the picture where it lies across a phone as a band (world.js reads it) */
   --s: max(13px, 1.02vw);
   --m: 2.4vw;                          /* the page's side margin */
   --edge: 0 0 2px rgba(var(--night), .95), 0 1px 12px rgba(var(--night), .8);
@@ -114,5 +115,21 @@ html[data-world="shrine"] {
     & body.tall .foot { inset: auto calc(var(--m) + 26px) 12px var(--m); }      /* clear of the travelling page's cue, which stands on the right edge */
     & .more { margin-top: .5em; } & .more a { padding: .8em 0 .5em; }          /* room for a thumb */
     & body.tall .logo { font-size: 18px; }
+
+    /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok): the picture keeps its wide shape and lies
+       across the middle of the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two
+       edges). The lettering stands in the night round it, off me: how I grew it over the band, the ask and where to
+       reach me under it. The clock sits in the picture's corner, as a camera's does. */
+    & body.band .ui::before { display: none; }
+    & body.band .logo { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; }
+    & body.band .tc { top: calc(var(--band-bottom) - 24px); right: 10px; transform: none; writing-mode: horizontal-tb; letter-spacing: .05em; font-size: 11px; }
+    & body.band .foot { font-size: clamp(11px, 1.95vh, 13.5px); }
+    & body.band .foot > * { left: var(--m); right: var(--m); max-width: none; }
+    & body.band .about { bottom: calc(100% - var(--band-top) + 16px); }
+    & body.band .about p { margin-top: .6em; line-height: 1.5; }
+    & body.band .contact { top: calc(var(--band-bottom) + 16px); bottom: auto; justify-items: start; text-align: left; }
+    & body.band .contact h2 { font-size: 1.7em; }
+    & body.band .offer { order: 0; margin: .6em 0 0; max-width: none; line-height: 1.5; }
+    @media (max-height: 575px) { & body.band .offer { display: none; } }      /* a short screen: the ask keeps its heading, my address and the four links */
   }
 }

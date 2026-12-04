@@ -84,6 +84,15 @@ html[data-world="rooftop"] .travel span { padding: .3em .7em .22em; font-weight:
   box-shadow: 0 0 .6em rgba(50, 215, 255, .45), inset 0 0 .5em rgba(50, 215, 255, .18); text-shadow: var(--live-glow); }
 html[data-world="rooftop"] .travel i { background: var(--live); box-shadow: var(--live-glow); }
 @media (max-width: 760px) { html[data-world="rooftop"] .travel span { padding: .7em .26em .7em .3em; } html[data-world="rooftop"] .travel { bottom: max(30vh, 236px); } }      /* on a phone the rooftop's list of work lies across the foot: the cue stays above it on a short screen too */
+/* a phone held upright: each world's picture lies across the middle of the page as a band (V in the worlds' world.js,
+   which also puts "band" on the body). There the right edge is the picture's, so the cue is one small line at the very
+   foot of the page, written across again */
+html body.band .travel { left: 50%; right: auto; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); gap: .45em; }
+html body.band .travel span { writing-mode: horizontal-tb; letter-spacing: inherit; }
+html body.band .travel i { height: 1em; }
+html[data-world="rooftop"] body.band .travel { bottom: max(10px, env(safe-area-inset-bottom)); }
+html[data-world="rooftop"] body.band .travel span { padding: .3em .7em .22em; }
+@media (max-height: 720px) { html body.band .travel i { display: none; } }      /* a shorter screen: the word alone, clear of the lettering over it */
 `;
 function link(i) {
   const w = frames[i].contentWindow, d = doc(i), W = world(i), me = WORLDS[i];

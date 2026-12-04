@@ -60,11 +60,32 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 600);
 camera.rotation.order = "YXZ";
 const ZOOM = 1.06;                                // a little tighter than the picture, so its edges never show
 let tanV = 0.66;
-function fit() {
-  const w = innerWidth, h = innerHeight, a = w / h;
-  renderer.setSize(w, h, false);
-  tanV = a >= 16 / 9 ? (CX / F) / a : CY / F;     // make the picture cover the window
+/* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok, "it doesn't have to take up the whole entire
+   frame"). There the picture is not cut down to the tall screen, where the four videos stood outside it: it keeps its
+   wide shape and lies across the middle of the page as a band, with the panels' own navy-black (the theme's --bar)
+   above and under it, where the theme sets the list of work. V is the picture's rectangle on the page, in CSS pixels:
+   everything that used to measure the picture by the window measures it by V. The canvas itself still covers the
+   whole page (so a finger anywhere on it still travels); only the part inside V is drawn on.
+   A work video brought up close, or the swap playing, needs the page's whole height: then the band opens to the whole
+   page (V.grow runs from 0 to 1, moved in frame()) and closes again afterwards. */
+const V = { x: 0, y: 0, w: innerWidth, h: innerHeight, band: false, grow: 0 };
+const BAR = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--bar").trim() || "#000");
+function setView() {                              // the picture's rectangle as it is now, and the camera for it
+  const W = innerWidth, H = innerHeight, bh = Math.round(W * 9 / 16), g = V.band ? V.grow * V.grow * (3 - 2 * V.grow) : 1;
+  V.x = 0; V.w = W; V.h = Math.round(bh + (H - bh) * g); V.y = Math.round((H - bh) / 2 * (1 - g));
+  renderer.setViewport(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissor(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissorTest(V.h < H);
+  const a = V.w / V.h;
+  tanV = a >= 16 / 9 ? (CX / F) / a : CY / F;     // make the picture cover its rectangle
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tanV)); camera.zoom = ZOOM; camera.aspect = a; camera.updateProjectionMatrix();
+}
+function fit() {
+  const W = innerWidth, H = innerHeight, bh = Math.round(W * 9 / 16), by = Math.round((H - bh) / 2);
+  V.band = W <= 760 && H >= W * 1.3;
+  if (!V.band) { V.grow = 0; document.body.classList.remove("grown"); }
+  renderer.setSize(W, H, false); renderer.setClearColor(V.band ? BAR : 0x000000);
+  setView();
+  document.body.classList.toggle("band", V.band);
+  const st = document.documentElement.style; st.setProperty("--band-top", `${V.band ? by : 0}px`); st.setProperty("--band-bottom", `${V.band ? by + bh : H}px`);      // for the theme: where the band's two edges are, at rest
 }
 addEventListener("resize", fit); fit();
 
@@ -457,7 +478,7 @@ function openScreen(s) {
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pick() {
   if (!S.inside) return null;
-  ndc.set(S.px / innerWidth * 2 - 1, -(S.py / innerHeight * 2 - 1)); ray.setFromCamera(ndc, camera);
+  ndc.set((S.px - V.x) / V.w * 2 - 1, -((S.py - V.y) / V.h * 2 - 1)); ray.setFromCamera(ndc, camera);
   if (him && S.mix < .5) {
     const hit = ray.intersectObject(him)[0];
     if (hit && hit.uv) { const x = Math.floor(hit.uv.x * (himAlpha.w - 1)), y = Math.floor((1 - hit.uv.y) * (himAlpha.h - 1)); if (himAlpha.d[(y * himAlpha.w + x) * 4 + 3] > 60) return "him"; }
@@ -468,7 +489,7 @@ function pick() {
   }
   return null;
 }
-canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = e.clientX / innerWidth * 2 - 1; S.my = e.clientY / innerHeight * 2 - 1; });
+canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = clamp((e.clientX - V.x) / V.w * 2 - 1, -1, 1); S.my = clamp((e.clientY - V.y) / V.h * 2 - 1, -1, 1); });
 canvas.addEventListener("pointerleave", () => { S.inside = false; });
 canvas.addEventListener("click", (e) => {
   if (S.open) return openScreen(null);
@@ -487,8 +508,9 @@ const ease = (t) => t * t * (3 - 2 * t);
 // the rectangle on the window that holds a set of points in the world
 function boxOf(points, pad = 0) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (const p of points) { tmp.copy(p).project(camera); const x = (tmp.x + 1) / 2 * innerWidth, y = (1 - tmp.y) / 2 * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  x0 = Math.max(x0 - pad, 8); y0 = Math.max(y0 - pad, 8); x1 = Math.min(x1 + pad, innerWidth - 8); y1 = Math.min(y1 + pad, innerHeight - 8);
+  for (const p of points) { tmp.copy(p).project(camera); const x = V.x + (tmp.x + 1) / 2 * V.w, y = V.y + (1 - tmp.y) / 2 * V.h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const edge = V.h < innerHeight ? 4 : 8;                // the box stays on the picture: in a phone's band it does not reach into the lettering above and under it
+  x0 = Math.max(x0 - pad, 8); y0 = Math.max(y0 - pad, V.y + edge); x1 = Math.min(x1 + pad, innerWidth - 8); y1 = Math.min(y1 + pad, V.y + V.h - edge);
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 const corners = (mesh, w, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => new THREE.Vector3(a * w / 2, b * h / 2, 0).applyMatrix4(mesh.matrixWorld));
@@ -503,6 +525,11 @@ function frame() {
   if (HOST.asleep) return requestAnimationFrame(frame);      // another world is on screen
   T += dt;
   const openK = Math.max(...screens.map((s) => s.k));
+  if (V.band) {                       // a phone's band opens to the whole page for a work video or the swap, and closes after it
+    const want = S.open || S.playing ? 1 : 0;
+    if (V.grow !== want) { V.grow = damp(V.grow, want, 7, dt); if (Math.abs(V.grow - want) < .002) V.grow = want; setView(); }
+    document.body.classList.toggle("grown", !!want);
+  }
 
   // --- the camera: the pointer slides it a hand's width, scrolling steps it closer; it keeps looking at the same spot
   S.mix = damp(S.mix, S.playing ? 1 : 0, S.playing ? 9 : 5, dt);
@@ -576,19 +603,20 @@ function frame() {
   // --- the focus box: small at the pointer, opening round whatever can be played
   let target = { x: S.px - 22, y: S.py - 22, w: 44, h: 44 }, text = "", rate = 26;
   if (S.open) { target = boxOf(corners(S.open.mesh, S.open.w, S.open.h), 14); text = `${S.open.label}. ${TAP} to close`; rate = 9; }
-  else if (S.mix > .3) { target = boxOf(framePts, -6); text = "The swap, as filmed. Click to stop"; rate = 9; }
+  else if (S.mix > .3) { target = boxOf(framePts, -6); text = `The swap, as filmed. ${TAP} to stop`; rate = 9; }
   else if (S.hover === "him") { target = boxOf(himPts, 16); text = "Play the swap"; rate = 11; }
   else if (S.hover) { target = boxOf(corners(S.hover.mesh, S.hover.w, S.hover.h), 12); text = S.hover.label; rate = 11; }
   const b = S.box; for (const key of ["x", "y", "w", "h"]) b[key] = damp(b[key], target[key], rate, dt);
   ui.focus.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px)`; ui.focus.style.width = `${b.w.toFixed(1)}px`; ui.focus.style.height = `${b.h.toFixed(1)}px`;
   if (focusLabel.textContent !== text) focusLabel.textContent = text;
   ui.focus.classList.toggle("lock", !!text);
-  const tight = b.y < innerHeight * .12, roomUnder = b.y + b.h < innerHeight - 64;   // no room above the box: the label goes under it,
+  const tight = b.y - V.y < Math.max(V.h * .12, 34), roomUnder = b.y + b.h < V.y + V.h - 64;   // (measured on the picture) no room above the box: the label goes under it,
   ui.focus.classList.toggle("under", tight && roomUnder); ui.focus.classList.toggle("in", tight && !roomUnder);   // or, with no room there either, inside at its foot
   ui.focus.style.visibility = S.inside || S.open || S.mix > .3 || S.listHover ? "visible" : "hidden";
   document.body.classList.toggle("aim", !!S.hover || !!S.open || S.playing);
 
   ui.tc.textContent = tcText(S.playing ? (rush >= 0 && !rushCut ? swap.duration * (1 - rush / RUSH.cut) : swap.currentTime) : S.open && S.open.video ? S.open.video.currentTime : T);
+  if (V.band && V.h < innerHeight) { renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true); }      // the bars above and under the band, every frame (the browser does not keep them)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -625,5 +653,5 @@ function frame() {
     console.error(err);
   }
 })();
-window.__world = { S, screens, camera, swap, playSwap, openScreen, scene, RUSH, setRush, rushSound, music, MUSIC,
+window.__world = { S, V, screens, camera, swap, playSwap, openScreen, scene, RUSH, setRush, rushSound, music, MUSIC,
   HOST, FADES, sound, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.open) openScreen(null); if (S.playing) playSwap(false); } };   // for checking in the console
