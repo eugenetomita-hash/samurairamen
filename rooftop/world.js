@@ -68,18 +68,19 @@ let tanV = 0.66;
    whole page (so a finger anywhere on it still travels); only the part inside V is drawn on.
    A work video brought up close, or the swap playing, needs the page's whole height: then the band opens to the whole
    page (V.grow runs from 0 to 1, moved in frame()) and closes again afterwards. */
+const bandTop = (H) => Math.round(Math.min(96, Math.max(64, H * .1)));      // a phone's band: this far down the page, just under the name and the sound button; the same in all three worlds (his note, 2026-12-03: in the middle of the page it left the top empty)
 const V = { x: 0, y: 0, w: innerWidth, h: innerHeight, band: false, grow: 0 };
 const BAR = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--bar").trim() || "#000");
 function setView() {                              // the picture's rectangle as it is now, and the camera for it
   const W = innerWidth, H = innerHeight, bh = Math.round(W * 9 / 16), g = V.band ? V.grow * V.grow * (3 - 2 * V.grow) : 1;
-  V.x = 0; V.w = W; V.h = Math.round(bh + (H - bh) * g); V.y = Math.round((H - bh) / 2 * (1 - g));
+  V.x = 0; V.w = W; V.h = Math.round(bh + (H - bh) * g); V.y = Math.round(bandTop(H) * (1 - g));
   renderer.setViewport(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissor(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissorTest(V.h < H);
   const a = V.w / V.h;
   tanV = a >= 16 / 9 ? (CX / F) / a : CY / F;     // make the picture cover its rectangle
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tanV)); camera.zoom = ZOOM; camera.aspect = a; camera.updateProjectionMatrix();
 }
 function fit() {
-  const W = innerWidth, H = innerHeight, bh = Math.round(W * 9 / 16), by = Math.round((H - bh) / 2);
+  const W = innerWidth, H = innerHeight, bh = Math.round(W * 9 / 16), by = bandTop(H);
   V.band = W <= 760 && H >= W * 1.3;
   if (!V.band) { V.grow = 0; document.body.classList.remove("grown"); }
   renderer.setSize(W, H, false); renderer.setClearColor(V.band ? BAR : 0x000000);
@@ -350,7 +351,7 @@ const screens = WORK.map((wk, i) => {
 function videoOf(s) {
   if (!s.video) {
     const v = s.video = document.createElement("video");
-    v.src = `${MEDIA}${s.id}.mp4`; v.loop = true; v.muted = true; v.playsInline = true; v.preload = "auto";
+    v.src = `work/${s.id}.mp4`; v.loop = true; v.muted = true; v.playsInline = true; v.preload = "auto";      // this world's own copy: the same picture as media/, its sound turned down in the file (tools/make_quiet.py), because a phone cannot turn a video down
     s.vtex = new THREE.VideoTexture(v);
   }
   return s.video;
@@ -377,8 +378,8 @@ RUSH.cut = 7 * RUSH.step + RUSH.hold;      // seconds after the clip's end at wh
 let rush = -1, rushCut = false, rushLanded = false;
 /* The loop's sound (the file he picked, 2026-12-03): a second of rising whine, then the hit and a long tail. It starts
    a second before the clip ends, so the hit lands as the last frame freezes and the copies fly out. */
-const rushSound = new Audio("sound/rush.mp3"); rushSound.preload = "auto";
-const RUSH_SOUND = { lead: 1, volume: 1 };      // seconds before the clip's end; loudness beside the clip's own sound
+const rushSound = new Audio("sound/rush_quiet.mp3"); rushSound.preload = "auto";      // the file he picked (rush.mp3) with its lower level written in (tools/make_quiet.py): a phone cannot turn it down
+const RUSH_SOUND = { lead: 1, volume: 1 };      // seconds before the clip's end; loudness of the quiet copy
 let rushSoundOn = false;
 swap.addEventListener("ended", () => { if (S.playing) { rush = 0; rushCut = rushLanded = false; } });
 swap.addEventListener("seeked", () => { if (rushCut) rushLanded = true; });
@@ -436,7 +437,7 @@ const FADES = (() => {
   const a = document.createElement("audio"); a.volume = .5; return a.volume === .5;
 })();
 const music = new Audio(FADES ? "sound/music.mp3" : "sound/music_quiet.mp3"); music.loop = true; music.preload = "auto"; if (FADES) music.volume = 0;
-const MUSIC = { level: .14, low: .02 };      // its loudness (quiet, and level with the other worlds' songs: this file is the loudest of the three, -9.4 LUFS); and under a work video
+const MUSIC = { level: .075, low: .012 };      // its loudness (quiet, and level with the other worlds' songs: this file is the loudest of the three, -9.4 LUFS; was .14 until he found it a bit too loud); and under a work video. After changing it run tools/make_quiet.py
 let musicOn = false;
 const STARTS = ["pointerdown", "keydown", "touchend", "click"];      // what may start the song. On an iPhone a finger coming down does not count as a tap; its lifting does
 function startMusic() {

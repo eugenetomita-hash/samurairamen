@@ -51,12 +51,13 @@ let U = 1;                              // one pixel of the picture, on screen (
    (the theme's --bar) above and under it, where the theme sets the lettering. V is the picture's rectangle on the
    page, in CSS pixels: everything that used to measure the picture by the window measures it by V. The canvas itself
    still covers the whole page (so a finger anywhere on it still travels); only the part inside V is drawn on. */
+const bandTop = (H) => Math.round(Math.min(96, Math.max(64, H * .1)));      // a phone's band: this far down the page, just under the name and the sound button; the same in all three worlds (his note, 2026-12-03: in the middle of the page it left the top empty)
 const V = { x: 0, y: 0, w: innerWidth, h: innerHeight, band: false };
 const BAR = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--bar").trim() || "#000");
 function fit() {
   const W = innerWidth, H = innerHeight;
   V.band = W <= 760 && H >= W * 1.3;
-  V.x = 0; V.w = W; V.h = V.band ? Math.round(W * 9 / 16) : H; V.y = V.band ? Math.round((H - V.h) / 2) : 0;
+  V.x = 0; V.w = W; V.h = V.band ? Math.round(W * 9 / 16) : H; V.y = V.band ? bandTop(H) : 0;
   renderer.setSize(W, H, false);
   renderer.setViewport(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissor(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissorTest(V.band);
   renderer.setClearColor(V.band ? BAR : 0x000000);
@@ -310,8 +311,9 @@ addEventListener("resize", layOut);
 /* ------------------------------------------------------------------ him: one flat upright card */
 // The card shows the still cut-out until his clip is ready, then the clip (paused on the same frame). The clip file
 // holds his colour on its left half and his cut-out on its right half.
+const LAZY = (() => { try { return /[?&]lazyclip\b/.test(location.search) || /[?&]lazyclip\b/.test(parent.location.search); } catch (e) { return false; } })();      // ?lazyclip, for checking: the clip is not loaded before it is asked to play, as on an iPhone
 const clip = document.createElement("video");
-clip.src = "img/him.mp4"; clip.loop = false; clip.muted = clip.defaultMuted = true; clip.volume = 0; clip.playsInline = true; clip.preload = "auto";
+clip.src = "img/him.mp4"; clip.loop = false; clip.muted = clip.defaultMuted = true; clip.volume = 0; clip.playsInline = true; clip.preload = LAZY ? "none" : "auto";
 const clipTex = new THREE.VideoTexture(clip);
 let stillT = 1.196, clipReady = false, him = null, himAlpha = null, himPts = [];
 const park = () => { try { clip.currentTime = stillT; } catch (e) { /* not loaded yet */ } };
@@ -370,7 +372,7 @@ const FADES = (() => {
   const a = document.createElement("audio"); a.volume = .5; return a.volume === .5;
 })();
 const music = new Audio(FADES ? "sound/music.mp3" : "sound/music_quiet.mp3"); music.loop = true; music.preload = "auto"; if (FADES) music.volume = 0;
-const MUSIC = { level: .16 };      // quiet, and level with the other worlds' songs (this file is -10.5 LUFS)
+const MUSIC = { level: .085 };      // quiet, and level with the other worlds' songs (this file is -10.5 LUFS; was .16 until he found it a bit too loud). After changing it run tools/make_quiet.py
 let musicOn = false;
 const STARTS = ["pointerdown", "keydown", "touchend", "click"];      // what may start the song. On an iPhone a finger coming down does not count as a tap; its lifting does
 function startMusic() {
@@ -412,7 +414,9 @@ const DIP = { fall: .16, hold: .08, rise: .55 };
 let dip = -1, dipCut = false;
 clip.addEventListener("ended", () => { if (S.playing) { dip = 0; dipCut = false; } });
 function play(on) {
-  if (on && !clipReady) return;
+  // Not held back until the clip has loaded (his note, 2026-12-03: on the phone, pressing me in the shrine did nothing).
+  // An iPhone may not load a clip at all before it is asked to play, and it takes the asking only from a tap: so the tap
+  // asks. Until the clip has its first frame the card keeps the still (S.live); then it plays on from there.
   S.playing = on; used();
   if (on) clip.play().catch(() => {});
   else { clip.pause(); dip = -1; }
@@ -568,7 +572,7 @@ function frame() {
     makeGate(gateTex, L); makeGlow(L); if (!CALM) makeFlies(); makeHim(himTex, L);
     await document.fonts.load(FACE(100), "SAMURAI° RAMEN").catch(() => {});      // the posts are lettered with the page's own display face
     makeInk(L); layOut();
-    if (clip.networkState === HTMLMediaElement.NETWORK_EMPTY) clip.load();      // it is usually loading already; loading it again would empty it for a moment
+    if (!clipReady && !LAZY) clip.load();      // asked for outright, as Paris does: an iPhone may not begin loading a clip it was only given the address of. Not once the card shows it: loading again would empty it for a moment
     setSound(); startMusic();
     document.body.classList.add("ready");
     requestAnimationFrame(frame);

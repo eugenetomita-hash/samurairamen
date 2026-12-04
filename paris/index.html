@@ -32,9 +32,9 @@ body.ready .ui { opacity: 1; }
 .hint.gone { opacity: 0; }
 /* on a wide window his name and lines are lettered inside the picture (world.js); the page keeps them for screen
    readers, and shows them itself when the window is tall (body.tall). In a phone's band (body.band) the name stays in
-   the picture and the page sets only the lines: two above the band, two under it */
+   the picture and the page sets only the lines, under the band */
 body:not(.tall) .logo, body:not(.tall, .band) .copy { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.lead, .tail { display: contents; }      /* the lines' two halves: only a phone's band sets them apart */
+.lead, .tail { display: contents; }      /* the lines' two halves: only a phone's band sets them a little apart */
 
 /* the focus box: a small frame at the pointer that opens round whatever can be played (class "lock" while it holds something) */
 .focus { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }

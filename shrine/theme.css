@@ -117,19 +117,19 @@ html[data-world="shrine"] {
     & body.tall .logo { font-size: 18px; }
 
     /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok): the picture keeps its wide shape and lies
-       across the middle of the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two
-       edges). The lettering stands in the night round it, off me: how I grew it over the band, the ask and where to
-       reach me under it. The clock sits in the picture's corner, as a camera's does. */
+       across the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two edges). The band
+       sits high, just under the name (his note that night: in the middle of the page it left the top empty). The
+       lettering stands in the night under it, off me: how I grew it, then the ask and where to reach me. The clock
+       sits in the picture's corner, as a camera's does. */
     & body.band .ui::before { display: none; }
     & body.band .logo { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; }
     & body.band .tc { top: calc(var(--band-bottom) - 24px); right: 10px; transform: none; writing-mode: horizontal-tb; letter-spacing: .05em; font-size: 11px; }
-    & body.band .foot { font-size: clamp(11px, 1.95vh, 13.5px); }
-    & body.band .foot > * { left: var(--m); right: var(--m); max-width: none; }
-    & body.band .about { bottom: calc(100% - var(--band-top) + 16px); }
+    & body.band .foot { inset: calc(var(--band-bottom) + 22px) var(--m) auto; display: grid; gap: 1.6em; font-size: clamp(11px, 1.95vh, 13.5px); }
+    & body.band .foot > * { position: static; max-width: none; }
     & body.band .about p { margin-top: .6em; line-height: 1.5; }
-    & body.band .contact { top: calc(var(--band-bottom) + 16px); bottom: auto; justify-items: start; text-align: left; }
+    & body.band .contact { justify-items: start; text-align: left; }
     & body.band .contact h2 { font-size: 1.7em; }
     & body.band .offer { order: 0; margin: .6em 0 0; max-width: none; line-height: 1.5; }
-    @media (max-height: 575px) { & body.band .offer { display: none; } }      /* a short screen: the ask keeps its heading, my address and the four links */
+    @media (max-height: 660px) { & body.band .foot { inset: calc(var(--band-bottom) + 16px) var(--m) auto; gap: 1.2em; } & body.band .offer { display: none; } }      /* a short screen: the ask keeps its heading, my address and the four links */
   }
 }

@@ -55,6 +55,17 @@ const linked = WORLDS.map(() => false), readyAt = WORLDS.map(() => 0);
 const doc = (i) => { try { return frames[i].contentDocument; } catch (e) { return null; } };
 const world = (i) => { try { return frames[i].contentWindow.__world || null; } catch (e) { return null; } };
 const isReady = (i) => { const d = doc(i), W = world(i); return !!(d && d.body && d.body.classList.contains("ready") && W && W.HOST); };
+// The middle of the worlds' picture on the page: the page's own middle, or, on a phone held upright, the middle of the
+// band the worlds draw their picture in, high on the page (V in each world.js, which gives the band's two edges as
+// --band-top and --band-bottom). The two journeys open from there.
+function middle() {
+  for (let i = 0; i < WORLDS.length; i++) {
+    const d = linked[i] && doc(i); if (!d || !d.body.classList.contains("band")) continue;
+    const st = d.documentElement.style, a = parseFloat(st.getPropertyValue("--band-top")), b = parseFloat(st.getPropertyValue("--band-bottom"));
+    if (a >= 0 && b > a) return [innerWidth / 2, (a + b) / 2];
+  }
+  return [innerWidth / 2, innerHeight / 2];
+}
 
 /* ------------------------------------------------------------------ one song at a time, where songs cannot be faded */
 /* His note, twice (2026-12-03): on the phone all three songs played together. An iPhone or iPad does not let a page set
@@ -222,7 +233,7 @@ function arrive(n, now) {
 // red with patches of magenta and violet. Between them the wall's dark body, which is what hides Paris. The line is the
 // opening's edge: one line while it is shut, two as it parts.
 const WALL_FRAG = `precision highp float;
-uniform vec2 uRes; uniform float uTime, uLine, uWall, uOpen, uPx;
+uniform vec2 uRes; uniform float uTime, uLine, uWall, uOpen, uPx, uMid;
 float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -230,7 +241,8 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 float ease(float t) { t = clamp(t, 0., 1.); return t * t * (3. - 2. * t); }
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  float y = uv.y - .5, ay = abs(y), ax = abs(uv.x - .5);
+  float far = 2. * max(uMid, 1. - uMid);                                // the line lies at the picture's middle (uMid, from the page's foot), which on a phone is above the page's: heights are taken against the farther edge, so the wall still reaches it
+  float y = uv.y - uMid, ay = abs(y) / far, ax = abs(uv.x - .5);
   float gap = uOpen * .58;                                              // half the opening's height
   float outside = smoothstep(gap - .6 / uRes.y, gap + .6 / uRes.y, ay); // 1 on the wall, 0 in the opening
   // the threads
@@ -259,7 +271,7 @@ void main() {
   vec3 haze = vec3(.05, .004, .014) + vec3(.05, 0., .012) * vn(vec2(x * N * .35, y * 4. + uTime * .2));
   // the line: the opening's edge
   float reachX = uLine * .53, inX = smoothstep(reachX, reachX - .012, ax);
-  float d = (ay - gap) * uRes.y / uPx;                                  // px from the edge
+  float d = (ay - gap) * far * uRes.y / uPx;                                  // px from the edge
   float line = (exp(-d * d / 1.6) + .45 * exp(-abs(d) / 9.) + .16 * exp(-abs(d) / 46.)) * inX;
   float head = (1. - step(.999, uLine)) * exp(-abs(ax - reachX) * 70.) * exp(-abs(d) / 5.) * 1.6;      // the bright point that draws it
   vec3 lineC = mix(vec3(1., .1, .2), vec3(1., .9, .88), exp(-d * d / 1.2)) * (line + head);
@@ -287,7 +299,7 @@ function painter(canvas, frag, names) {
   return P;
 }
 function makeWall(canvas) {
-  const P = painter(canvas, WALL_FRAG, ["uTime", "uLine", "uWall", "uOpen"]);
+  const P = painter(canvas, WALL_FRAG, ["uTime", "uLine", "uWall", "uOpen", "uMid"]);
   let shown = false;
   return {
     draw(f, time) {
@@ -295,7 +307,7 @@ function makeWall(canvas) {
       if (f < 0) { if (shown) { canvas.style.display = "none"; shown = false; } return; }
       if (!shown) { canvas.style.display = "block"; shown = true; }
       const { gl, U } = P; P.fit();
-      gl.uniform1f(U.uTime, time % 600);
+      gl.uniform1f(U.uTime, time % 600); gl.uniform1f(U.uMid, 1 - middle()[1] / innerHeight);
       gl.uniform1f(U.uLine, smooth(f / .1)); gl.uniform1f(U.uWall, clamp((f - .05) / .4)); gl.uniform1f(U.uOpen, smooth((f - SWAP) / (1 - SWAP)));
       P.paint();
     },
@@ -334,10 +346,10 @@ function makeStair(canvas) {
     draw(f) {
       if (f < 0) { if (shown) { canvas.style.display = "none"; shown = false; } return null; }
       if (!shown) { canvas.style.display = "block"; shown = true; }
-      const W = innerWidth, H = innerHeight, px = Math.min(devicePixelRatio, 1.5), M = Math.min(W, H), cx = W / 2, cy = H / 2;
+      const W = innerWidth, H = innerHeight, px = Math.min(devicePixelRatio, 1.5), M = Math.min(W, H), [cx, cy] = middle();      // it stands on the picture's middle
       if (canvas.width !== Math.round(W * px) || canvas.height !== Math.round(H * px)) { canvas.width = Math.round(W * px); canvas.height = Math.round(H * px); }
       g.setTransform(px, 0, 0, px, 0, 0); g.clearRect(0, 0, W, H);
-      const r1 = M * STAIR.start, r2 = Math.max(W, H) / 2 * STAIR.end;
+      const r1 = M * STAIR.start, r2 = Math.max(cx, W - cx, cy, H - cy) * STAIR.end;      // at the end it reaches the page's farthest edge from there
       const r0 = r1 * Math.pow(r2 / r1, Math.pow(f, 1.3)) * (.25 + .75 * smooth(f / .05));          // the top's half-width: it comes nearer at a steady pace
       const th0 = -STAIR.turn * (1 - smooth(Math.pow(f, .85))), tw = STAIR.twist * smooth((f - .02) / .4), near = r0 / r1;
       const blur = Math.min(46, 6 + r0 * .16) * px;
@@ -355,7 +367,8 @@ function makeStair(canvas) {
       g.restore();
       // the shrine's frame: its middle square made as small as the face, turned with it; past full size, only cut to it
       const s = Math.min(1, 2 * rw / M), hw = (rw + 1.5) / s;
-      return { transform: `rotate(${th0.toFixed(4)}rad) scale(${s.toFixed(4)})`, clip: `inset(${Math.max(0, H / 2 - hw).toFixed(1)}px ${Math.max(0, W / 2 - hw).toFixed(1)}px)` };
+      return { transform: `rotate(${th0.toFixed(4)}rad) scale(${s.toFixed(4)})`, origin: `${cx.toFixed(1)}px ${cy.toFixed(1)}px`,
+        clip: `inset(${Math.max(0, cy - hw).toFixed(1)}px ${Math.max(0, W - cx - hw).toFixed(1)}px ${Math.max(0, H - cy - hw).toFixed(1)}px ${Math.max(0, cx - hw).toFixed(1)}px)` };
     },
   };
 }
@@ -465,12 +478,13 @@ function openStep(now, dt) {
 }
 
 /* ------------------------------------------------------------------ every frame */
-const shownAs = WORLDS.map(() => ({ vis: null, tf: null, clip: null }));
-function setFrame(i, vis, tf = "", clip = "") {
+const shownAs = WORLDS.map(() => ({ vis: null, tf: null, clip: null, org: null }));
+function setFrame(i, vis, tf = "", clip = "", org = "") {
   const f = frames[i], was = shownAs[i];
   if (was.vis !== vis) { f.style.visibility = vis ? "visible" : "hidden"; was.vis = vis; }
   if (was.tf !== tf) { f.style.transform = tf; was.tf = tf; }
   if (was.clip !== clip) { f.style.clipPath = clip; was.clip = clip; }
+  if (was.org !== org) { f.style.transformOrigin = org; was.org = org; }      // what it is made small and turned about: the picture's middle
 }
 function apply(now, dt) {
   const k = Math.min(Math.floor(T.at), LAST - 1), f = T.at - k, moving = f > 0 && f < 1;      // journey k (from world k to k + 1), f of the way
@@ -480,7 +494,7 @@ function apply(now, dt) {
   const face = moving && k === 1 ? stair.draw(f) : stair.draw(-1);
   let heard = -1;                       // the world whose song is to be heard now
   WORLDS.forEach((me, i) => {
-    let vis = false, awake = false, gain = 0, walk = 0, tf = "", clip = "";
+    let vis = false, awake = false, gain = 0, walk = 0, tf = "", clip = "", org = "";
     if (!moving) { vis = awake = i === rest; gain = vis ? 1 : 0; }
     else if (i === k) {                 // the world being left: its camera steps in as the next one opens
       vis = k === 0 ? f < SWAP : true; awake = k === 0 ? f < SWAP + .03 : true;
@@ -488,11 +502,11 @@ function apply(now, dt) {
     } else if (i === k + 1) {           // the world being opened
       vis = k === 0 ? f >= SWAP : true; awake = k === 0 ? f > .12 : true;
       gain = smooth((f - .25) / .7);
-      if (face) { tf = face.transform; clip = face.clip; }
+      if (face) { tf = face.transform; clip = face.clip; org = face.origin; }
     }
     const arriving = (moving && i === k + 1 && f < LETTERING) || (O.on && i === start && O.p < OPEN.lettering);
     if (linked[i] && now - readyAt[i] < 900) awake = true;      // a world draws for a moment as soon as it has loaded, so opening it later is instant
-    setFrame(i, vis, tf, clip);
+    setFrame(i, vis, tf, clip, org);
     if (!linked[i]) return;
     const W = world(i);
     W.HOST.asleep = !awake; W.HOST.gain = gain; W.S.walk = walk;
