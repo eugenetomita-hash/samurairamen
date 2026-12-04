@@ -44,7 +44,7 @@ const PLUMES = [
   { layer: "far", from: [1588, 905], to: [1698, 570], w0: 32, w1: 74, n: 14, dur: 7.9, lit: 0xffe2b8, shade: 0x8f6d52, inFrame: true },   // in the city, to my left
 ];
 const WORK = [                                    // the other videos, hanging in the air
-  { id: "ti-7572057606324243743", title: "Ad for Based Bodyworks", w: .326, ratio: 9 / 16, px: 860, py: 640, z: 1.55, yaw: .3, tilt: .04 },      // the Based Bodyworks ad he picked himself by link on 2026-12-04 ("use this instead it has 200k views its a based ad": 201K views, posted 2025-11-13, its caption does not name the brand); first in the list and nearest him. It stands where the AHEALTH selfie ad was (ad-ahealth-selfie, "Ad for AHEALTH"), which had taken the place of the diet lesson (health-diet, w .81, 16:9, px 500, py 455, z 1.9, yaw .5, tilt .1)
+  { id: "ti-7572057606324243743", title: "Based Bodyworks ad, 201K views", w: .326, ratio: 9 / 16, px: 860, py: 640, z: 1.55, yaw: .3, tilt: .04 },      // the Based Bodyworks ad he picked himself by link on 2026-12-04 ("use this instead it has 200k views its a based ad": 201K views, posted 2025-11-13, its caption does not name the brand); first in the list and nearest him. It stands where the AHEALTH selfie ad was (ad-ahealth-selfie, "Ad for AHEALTH"), which had taken the place of the diet lesson (health-diet, w .81, 16:9, px 500, py 455, z 1.9, yaw .5, tilt .1)
   { id: "in-DfyKLDaqoeU", title: "Split ends removed", w: .4, ratio: 9 / 16, px: 540, py: 470, z: 1.9, yaw: .5, tilt: .1 },      // moved out to where the lesson hung (was w .326, px 860, py 640, z 1.55, yaw .3, tilt .04)
   { id: "ti-7515866358144322846", title: "6.8M views on TikTok", w: .395, ratio: 9 / 16, px: 2050, py: 470, z: 1.7, yaw: -.42, tilt: .08 },
   { id: "ti-7673676730967657758", title: "Collab with Misha Tsoi", w: .4, ratio: 9 / 16, px: 2372, py: 792, z: 2.05, yaw: -.52, tilt: .02 },   // his most viewed post with Misha Tsoi (103K views, of five posts that name him). His ask of 2026-12-04, in place of the 2.4M-view TikTok (ti-7670939360329485598, "2.4M views on TikTok"), which had taken the place of the "4 months" lesson (health-minoxidil, w .82, 16:9, px 2320, py 800, z 2.1, yaw -.55)
@@ -68,6 +68,10 @@ let tanV = 0.66;
    whole page (so a finger anywhere on it still travels); only the part inside V is drawn on.
    A work video brought up close, or the swap playing, needs the page's whole height: then the band opens to the whole
    page (V.grow runs from 0 to 1, moved in frame()) and closes again afterwards. */
+/* The band is switched off (his pick from the phone mock-ups, 2026-12-04: the picture fills the phone in all three
+   places; of the band he said "It looks incomplete", with the page under it empty). Everything made for the band stays,
+   here and in theme.css: BAND = true brings it back. */
+const BAND = false;
 const bandTop = (H) => Math.round(Math.min(96, Math.max(64, H * .1)));      // a phone's band: this far down the page, just under the name and the sound button; the same in all three worlds (his note, 2026-12-03: in the middle of the page it left the top empty)
 const V = { x: 0, y: 0, w: innerWidth, h: innerHeight, band: false, grow: 0 };
 const BAR = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--bar").trim() || "#000");
@@ -81,7 +85,7 @@ function setView() {                              // the picture's rectangle as 
 }
 function fit() {
   const W = innerWidth, H = innerHeight, bh = Math.round(W * 9 / 16), by = bandTop(H);
-  V.band = W <= 760 && H >= W * 1.3;
+  V.band = BAND && W <= 760 && H >= W * 1.3;
   if (!V.band) { V.grow = 0; document.body.classList.remove("grown"); }
   renderer.setSize(W, H, false); renderer.setClearColor(V.band ? BAR : 0x000000);
   setView();
@@ -348,6 +352,25 @@ const screens = WORK.map((wk, i) => {
   mesh.position.copy(home); mesh.quaternion.copy(homeQ); mesh.renderOrder = ORDER.screen; scene.add(mesh);
   return { ...wk, i, w, h, mesh, mat, home, homeQ, k: 0, lift: 0, poster: black, video: null, vtex: null, label: `${String(i + 1).padStart(2, "0")} ${wk.title}` };
 });
+/* A phone held upright (his pick from the phone mock-ups, 2026-12-04). The picture fills the phone, which shows only its
+   middle: the four videos would hang outside it. There they hang small and close round me instead, two at each edge of
+   what the phone shows. x is counted from the picture's middle in halves of the shown width; w is the width in the
+   mock-up he picked (shown half-width 407), and grows or shrinks with what the phone shows, so each video stays a little
+   under a fifth of the phone wide. Brought up close a video fills the phone as before. */
+const NEAR = [{ x: -.723, py: 400, w: .17, yaw: .22 }, { x: -.772, py: 745, w: .185, yaw: .3 }, { x: .753, py: 385, w: .185, yaw: -.24 }, { x: .797, py: 750, w: .205, yaw: -.3 }];
+function hang() {
+  const near = !V.band && innerWidth <= 760 && innerHeight >= innerWidth * 1.3, half = CY * (innerWidth / innerHeight) / ZOOM;      // half of what the phone shows of the picture, in the picture's own pixels
+  screens.forEach((s, i) => {
+    const wk = WORK[i], n = near ? NEAR[i] : null, w = n ? n.w * half / 407 : wk.w, h = w / wk.ratio;
+    if (Math.abs(w - s.w) > 1e-5) {
+      s.w = w; s.h = h; s.mesh.geometry.dispose(); s.mesh.geometry = new THREE.PlaneGeometry(w + 2 * PAD, h + 2 * PAD, 24, 24);
+      s.mat.uniforms.uSize.value.set(w, h); s.mat.uniforms.uBulge.value = Math.max(w, h) * .075;
+    }
+    s.yaw = n ? n.yaw : wk.yaw;
+    at(n ? CX + n.x * half : wk.px, n ? n.py : wk.py, wk.z, s.home);
+  });
+}
+addEventListener("resize", hang); hang();
 function videoOf(s) {
   if (!s.video) {
     const v = s.video = document.createElement("video");
@@ -626,7 +649,7 @@ function frame() {
 
   // --- the focus box: small at the pointer, opening round whatever can be played
   let target = { x: S.px - 22, y: S.py - 22, w: 44, h: 44 }, text = "", rate = 26;
-  if (S.open) { target = boxOf(corners(S.open.mesh, S.open.w, S.open.h), 14); text = `${S.open.label}. ${TAP} to close`; rate = 9; }
+  if (S.open) { target = boxOf(corners(S.open.mesh, S.open.w, S.open.h), 14); text = innerWidth <= 760 ? `${S.open.label}\n${TAP} to close` : `${S.open.label}. ${TAP} to close`; rate = 9; }
   else if (S.mix > .3) { target = boxOf(framePts, -6); text = `The swap, as filmed. ${TAP} to stop`; rate = 9; }
   else if (S.hover === "him") { target = boxOf(himPts, 16); text = "Play the swap"; rate = 11; }
   else if (S.hover) { target = boxOf(corners(S.hover.mesh, S.hover.w, S.hover.h), 12); text = S.hover.label; rate = 11; }

@@ -128,7 +128,7 @@ body.ready.arriving .ui, body.arriving .focus { opacity: 0; transition: opacity 
 html[data-world="rooftop"] .travel span { padding: .3em .7em .22em; font-weight: 700; color: var(--live); border: 1.5px solid var(--live); background: rgba(var(--ink), .7);
   box-shadow: 0 0 .6em rgba(50, 215, 255, .45), inset 0 0 .5em rgba(50, 215, 255, .18); text-shadow: var(--live-glow); }
 html[data-world="rooftop"] .travel i { background: var(--live); box-shadow: var(--live-glow); }
-@media (max-width: 760px) { html[data-world="rooftop"] .travel span { padding: .7em .26em .7em .3em; } html[data-world="rooftop"] .travel { bottom: max(30vh, 236px); } }      /* on a phone the rooftop's list of work lies across the foot: the cue stays above it on a short screen too */
+@media (max-width: 760px) { html[data-world="rooftop"] .travel span { padding: .7em .26em .7em .3em; } html[data-world="rooftop"] .travel { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 100px); } }      /* on a phone the rooftop's four videos hang small at the picture's two edges and its list and record lie at the foot (his pick, 2026-12-04): the cue stands in the free strip between the lower right video and the record */
 /* a phone held upright: each world's picture lies across the middle of the page as a band (V in the worlds' world.js,
    which also puts "band" on the body). There the right edge is the picture's, so the cue is one small line at the very
    foot of the page, written across again */

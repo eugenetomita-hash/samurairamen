@@ -128,17 +128,23 @@ html[data-world="rooftop"] {
   @media (max-width: 760px) {
     & .ui::before { height: 84px; }
     & .logo { left: 14px; top: 15px; } & .right { right: 14px; top: 9px; } & .cta { display: none; }
-    & .tc { right: 14px; bottom: auto; top: 58px; font-size: 17px; }
-    /* A phone (his note, 2026-12-03: "on the phone, the website looks way shittier"): the four videos stand outside the
-       narrow frame and this list used to be hidden here, so on a phone none of the work could be opened at all. Now the
-       list lies across the foot of the page, on the empty floor, its rows a finger high. My two accounts are left to
-       the other two worlds. While a video is up the list has faded: there it must not catch the tap that closes the video. */
-    & .list { left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); min-width: 0; padding: 12px 18px 10px 16px; font-size: 16px; }
-    & .list h3 { font-size: 13px; padding-bottom: 8px; margin-bottom: 4px; }
-    & .list li { padding: .62em .6em .52em; }
+    & .tc { right: 14px; bottom: auto; top: 52px; font-size: 13px; }
+    /* A phone (his pick from the mock-ups, 2026-12-04: the picture fills the phone, the four videos hang small round me
+       and "Selected work" is a small panel at the bottom left. Before that, 2026-12-03: "on the phone, the website
+       looks way shittier", when this list was hidden here and none of the work could be opened). The panel stands on
+       the empty floor at my feet and is sized by the phone's height, so it stays under my shoes; the record turns at
+       the bottom right, the song's name small over it. My two accounts are left to the other two worlds. While a video
+       is up the list has faded: there it must not catch the tap that closes the video. */
+    & .list { left: 12px; right: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: 22.5em; max-width: calc(100vw - 96px); min-width: 0; padding: .75em 1.15em .6em 1em; font-size: clamp(10.5px, 1.72vh, 12.5px); }
+    & .list h3 { font-size: .875em; padding-bottom: .55em; margin-bottom: .25em; }
+    & .list li { padding: .86em .6em .76em; gap: .9em; white-space: nowrap; }
     & .more { display: none; }
     & body.open .list, & body.open .list li { pointer-events: none; }
-    & .vinyl { display: none; }      /* a narrow window that is not a phone's band: no room beside the list */
+    & .vinyl { flex-direction: column; align-items: flex-end; gap: 9px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+    & .platter { width: 54px; }
+    & .vinyl .title { font-size: 0; gap: 0; }           /* the song's name alone over the record; who it is by has no room here */
+    & .vinyl .title b { font-size: 9px; letter-spacing: .06em; max-width: 10.5em; }
+    & .focus span { white-space: pre; line-height: 1.5; }      /* an open video's line is two here: its name, then how to close it (world.js) */
 
     /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok): the picture keeps its wide shape and lies
        across the middle of the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two

@@ -51,12 +51,16 @@ let U = 1;                              // one pixel of the picture, on screen (
    (the theme's --bar) above and under it, where the theme sets the lettering. V is the picture's rectangle on the
    page, in CSS pixels: everything that used to measure the picture by the window measures it by V. The canvas itself
    still covers the whole page (so a finger anywhere on it still travels); only the part inside V is drawn on. */
+/* The band is switched off (his pick from the phone mock-ups, 2026-12-04: the picture fills the phone in all three
+   places; of the band he said "It looks incomplete", with the page under it empty). Everything made for the band stays,
+   here and in theme.css: BAND = true brings it back. */
+const BAND = false;
 const bandTop = (H) => Math.round(Math.min(96, Math.max(64, H * .1)));      // a phone's band: this far down the page, just under the name and the sound button; the same in all three worlds (his note, 2026-12-03: in the middle of the page it left the top empty)
 const V = { x: 0, y: 0, w: innerWidth, h: innerHeight, band: false };
 const BAR = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--bar").trim() || "#000");
 function fit() {
   const W = innerWidth, H = innerHeight;
-  V.band = W <= 760 && H >= W * 1.3;
+  V.band = BAND && W <= 760 && H >= W * 1.3;
   V.x = 0; V.w = W; V.h = V.band ? Math.round(W * 9 / 16) : H; V.y = V.band ? bandTop(H) : 0;
   renderer.setSize(W, H, false);
   renderer.setViewport(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissor(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissorTest(V.band);
