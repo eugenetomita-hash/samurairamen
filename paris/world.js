@@ -599,5 +599,8 @@ function frame() {
 // where the tower's lantern is on the page right now, in CSS pixels (the travelling page's opening starts from it)
 const beaconV = new THREE.Vector3();
 const beacon = () => { camera.updateMatrixWorld(); at(BEACON[0], BEACON[1], FARZ, beaconV).project(camera); return [V.x + (beaconV.x + 1) / 2 * V.w, V.y + (1 - beaconV.y) / 2 * V.h]; };
-window.__world = { S, V, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, PAINT, paintPoint, strokes: () => strokes, him: () => him, himPts: () => himPts,
+// and where the far picture's four corners are (top left, top right, bottom right, bottom left): the opening lays the
+// picture's lights (img/lights.jpg) over the black exactly there, so each lamp is in its place when the place lights up
+const farQuad = () => { camera.updateMatrixWorld(); return [[0, 0], [PW, 0], [PW, PH], [0, PH]].map(([px, py]) => { at(px, py, FARZ, beaconV).project(camera); return [V.x + (beaconV.x + 1) / 2 * V.w, V.y + (1 - beaconV.y) / 2 * V.h]; }); };
+window.__world = { S, V, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, farQuad, PAINT, paintPoint, strokes: () => strokes, him: () => him, himPts: () => himPts,
   HOST, FADES, sound, frame, startMusic, STATIONS, tune, station: () => STATIONS[station].key, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); } };   // for checking in the console

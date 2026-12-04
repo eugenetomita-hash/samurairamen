@@ -17,7 +17,7 @@ const TOUCH = matchMedia("(hover: none) and (pointer: coarse)").matches;      //
 const SAY = TOUCH ? { next: "Swipe up to travel", back: "Swipe down to go back", more: "Keep swiping", hintNext: "Swipe up for the next world", key: "Swipe" }
   : { next: "Scroll to travel", back: "Scroll up to go back", more: "Keep scrolling", hintNext: "Scroll for the next world", key: "Scroll" };
 const WORLDS = [
-  { key: "paris", name: "Paris", src: "paris/index.html", cue: SAY.next },
+  { key: "paris", name: "Paris", src: "paris/index.html", cue: SAY.next, lights: "img/lights" },      // lights: the picture of what stands lit in the dark of the way in (the tower, the city's lamps), without its ending
   { key: "rooftop", name: "the rooftop", src: "rooftop/index.html", cue: SAY.next },
   { key: "shrine", name: "the shrine", src: "shrine/index.html", cue: SAY.back, up: true, lead: "sound/needle_quiet.mp3" },      // lead: heard before its song where this page plays the songs (the needle of its record player coming down)
 ];
@@ -386,66 +386,122 @@ function makeStair(canvas) {
 const wall = makeWall(document.getElementById("wall")), stair = makeStair(document.getElementById("stair"));
 
 /* ------------------------------------------------------------------ the way in: the tower's light */
-// The page opens black. From where the Eiffel Tower's lantern is in the picture its two beams turn slowly over the
-// black, and once Paris has loaded each beam is a slit of light: where it passes you see the place, and me in it. A
-// click (a key, the wheel, a swipe) opens both beams like fans until the whole place is lit; their edges come to rest
-// on the two beams painted in the picture, and go out there. No song plays before that click: it is what starts it.
+// The page opens black. From where the Eiffel Tower's lantern is in the picture its two rays turn slowly over the
+// black: plain yellow light, which shows nothing of the place (his note, 2026-12-04: "I don't want the rays to show the
+// background. Keep the rays like light, like yellow"). Once Paris has loaded, the tower itself and the city's lamps
+// along the horizon stand lit in the dark (his pick from the mock-ups in ../entry-mockups: "Just have the Paris Tower
+// and the city", and not his name): they are the picture's own lights and nothing else of it (../paris/img/lights.jpg,
+// made by ../make_paris_lights.py), laid exactly where the world has the picture. A click (a key, the wheel, a swipe)
+// opens each ray like a fan, with Paris in the opening, until the whole place is lit; the fans' edges come to rest on
+// the two beams painted in the picture, pale as those are by then, and go out there. No song plays before that click:
+// it is what starts it.
 const OPEN = {
-  turn: .4,            // radians a second the beams turn while the page waits (half a turn in about eight seconds)
-  from: 2.0,           // where one beam points at first, clockwise from straight up: down and to the right
-  slit: .055,          // half a beam's width, radians
-  soft: .02,           // how soft a beam's edge is
-  rest: 2.52,          // the opening ends with the beams' middle here: their edges are then on the picture's own two beams
-  time: 1.75,          // seconds the opening takes (a little longer when the beams have further to turn)
+  turn: .4,            // radians a second the rays turn while the page waits (half a turn in about eight seconds)
+  from: 2.0,           // where one ray points at first, clockwise from straight up: down and to the right
+  soft: .02,           // how soft the opening's edge is, radians
+  rest: 2.52,          // the opening ends with the rays' middle here: the fans' edges are then on the picture's own two beams
+  time: 1.75,          // seconds the opening takes (a little longer when the rays have further to turn)
   lettering: .7,       // how far open before the world's lettering shows
   at: [.5, .13],       // where the light is, as a part of the page, until the world says (and in a world with no tower)
 };
 const LIGHT_FRAG = `precision highp float;
-uniform vec2 uRes, uAt; uniform float uPx, uTime, uAng, uHalf, uSoft, uSee, uOut, uDim, uHaze;
+uniform vec2 uRes, uAt; uniform float uPx, uTime, uAng, uOpen, uSoft, uSee, uOut, uDim, uCool, uCity;
+uniform sampler2D uMap; uniform mat3 uToMap; uniform vec4 uClip;
 const float PI = 3.14159265;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }
 void main() {
-  vec2 p = (vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) - uAt) / uPx;      // CSS px from the lantern, y downwards
+  vec2 s = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uPx;              // CSS px from the page's top left corner
+  vec2 p = s - uAt;                                                          // ... and from the lantern, y downwards
   float r = length(p), a = atan(p.x, -p.y);                                  // clockwise from straight up
-  float d = abs(mod(a - uAng + PI * .5, PI) - PI * .5);                      // the angle to the nearer beam's middle line
-  float lit = 1. - smoothstep(uHalf - uSoft, uHalf + uSoft, d);             // 1 inside a beam
-  // the beams' light: a bright ray along each edge, and a haze between the two while the beam is still a slit
-  float e = d - min(uHalf, PI * .5);
-  float ray = exp(-e * e / .00035) + .3 * exp(-abs(e) / .05);
-  float reach = (.3 + .7 / (1. + r / 620.)) * smoothstep(2., 26., r);
-  float dust = .76 + .24 * vn(vec2(a * 70., r * .005 - uTime * .22));
-  vec3 beam = mix(vec3(.3, .5, 1.), vec3(.82, .9, 1.), clamp(ray, 0., 1.) * .7) * (ray * .85 + lit * uHaze * .34) * reach * dust * uDim;
+  float d = abs(mod(a - uAng + PI * .5, PI) - PI * .5);                      // the angle to the nearer ray's middle line
+  float e = abs(d - uOpen);                                                  // ... and to the nearer edge of its opening: while it is closed, that is the ray itself
+  // a ray is yellow light: hot in its middle, a wide thin haze round it, dust adrift in it
+  float core = exp(-e * e / .00017), body = exp(-e * e / .0018), haze = exp(-e * e / .0075);
+  float reach = (.5 + .5 / (1. + r / 900.)) * smoothstep(2., 26., r);
+  float drift = .8 + .2 * vn(vec2(a * 70., r * .005 - uTime * .22));
+  vec3 warm = vec3(1., .96, .8) * core * .5 + vec3(1., .78, .27) * body * .8 + vec3(1., .62, .15) * haze * .3;
+  vec3 pale = vec3(.82, .9, 1.) * (core * .5 + body * .4 + haze * .12);      // the colour of the two beams painted in the picture
+  vec2 q = (p + vec2(uTime * 5., -uTime * 3.)) / 7.; vec2 id = floor(q);
+  float n = h2(id);
+  float mote = step(.95, n) * smoothstep(.17, .03, length(fract(q) - .15 - .7 * vec2(h2(id + 3.1), h2(id + 7.7)))) * (.55 + .45 * sin(uTime * (1. + 3. * n) + n * 40.));
+  vec3 ray = (mix(warm, pale, uCool) * drift + vec3(1., .93, .76) * mote * (body * .5 + haze * .22) * (1. - uCool)) * reach * uDim;
   // the lantern itself
   float glow = 1.5 * exp(-r / 4.5) + .5 * exp(-r / 22.) + .12 * exp(-r / 70.);      // it dies out fully: away from it the page is pure black
   vec3 lamp = vec3(1., .84, .58) * glow * (.9 + .1 * sin(uTime * 2.6)) * uDim;
-  // everything else is black, until a beam shows the world through it
-  float cover = (1. - lit * uSee) * (1. - uOut);
-  vec3 light = beam + lamp;
+  // the dark: black, with the tower and the city's lamps standing lit in it. Inside the rays' opening it is gone
+  float cover = (1. - (1. - smoothstep(uOpen - uSoft, uOpen + uSoft, d)) * uSee) * (1. - uOut);
+  vec3 m = uToMap * vec3(s, 1.); vec2 uv = m.xy / m.z;
+  vec2 in0 = step(vec2(0.), uv) * step(uv, vec2(1.)), in1 = step(uClip.xy, s) * step(s, uClip.zw);      // inside the picture, and inside what the world draws of it (a phone's band)
+  vec3 city = texture2D(uMap, uv).rgb * uCity * in0.x * in0.y * in1.x * in1.y;
+  vec3 light = ray + lamp;
   light += (h2(gl_FragCoord.xy + uTime) - .5) / 255. * min(1., (light.r + light.b) * 40.);      // no banding in the glow; the black stays black
-  gl_FragColor = vec4(light, cover);
+  gl_FragColor = vec4(light + city * cover, cover);
 }`;
+// the 3 x 3 that takes a point of the page to its place (0..1 across, 0..1 down) in a picture whose four corners stand
+// at quad on the page (top left, top right, bottom right, bottom left), written column by column for the shader
+function toMap(quad) {
+  const A = [], UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  quad.forEach(([x, y], i) => { const [u, v] = UV[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]); });
+  for (let c = 0; c < 8; c++) {
+    let piv = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    if (Math.abs(A[piv][c]) < 1e-12) return null;
+    [A[c], A[piv]] = [A[piv], A[c]];
+    for (let r = 0; r < 8; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; if (f) for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k]; }
+  }
+  const h = A.map((row, i) => row[8] / row[i]);
+  return new Float32Array([h[0], h[3], h[6], h[1], h[4], h[7], h[2], h[5], 1]);
+}
+const NOWHERE = new Float32Array([1, 0, 0, 0, 1, 0, 1e6, 1e6, 1]);      // no picture to lay: every point of the page falls outside it
 function makeLight(canvas) {
-  const P = painter(canvas, LIGHT_FRAG, ["uAt", "uTime", "uAng", "uHalf", "uSoft", "uSee", "uOut", "uDim", "uHaze"]);
-  let first = true;
+  const P = painter(canvas, LIGHT_FRAG, ["uAt", "uTime", "uAng", "uOpen", "uSoft", "uSee", "uOut", "uDim", "uCool", "uCity", "uMap", "uToMap", "uClip"]);
+  let first = true, mapped = false;
+  const filters = (gl, min) => {
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
+  if (P) {                                  // until the lights' picture is there: one black dot
+    const { gl } = P; gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0])); filters(gl, gl.LINEAR);
+    gl.uniform1i(P.U.uMap, 0);
+  }
   return {
+    get mapped() { return mapped; },
+    wide() { return !!P && innerWidth * Math.min(devicePixelRatio, 1.5) > 2100 && P.gl.getParameter(P.gl.MAX_TEXTURE_SIZE) >= 4096; },      // a screen the larger picture is for
+    map(url) {                              // what stands lit in the dark. Its sides are powers of two, so it has smaller copies of itself and does not sparkle when drawn small (a phone)
+      if (!P) return;
+      const im = new Image();
+      im.onload = () => {
+        const { gl } = P; if (gl.isContextLost()) return;
+        const old = gl.getParameter(gl.TEXTURE_BINDING_2D);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); filters(gl, gl.LINEAR_MIPMAP_LINEAR);
+        if (old) gl.deleteTexture(old);
+        mapped = true;
+      };
+      im.src = url;
+    },
     draw(o, time) {
       if (!P) { canvas.style.opacity = 1 - o.out; return; }      // no shader: the black just fades
       const { gl, U } = P; P.fit();
       if (first) { canvas.style.background = "none"; first = false; }      // until now the canvas was simply black
-      gl.uniform2f(U.uAt, o.x * P.px, o.y * P.px); gl.uniform1f(U.uTime, time % 600);
-      gl.uniform1f(U.uAng, o.ang); gl.uniform1f(U.uHalf, o.half); gl.uniform1f(U.uSoft, OPEN.soft);
-      gl.uniform1f(U.uSee, o.see); gl.uniform1f(U.uOut, o.out); gl.uniform1f(U.uDim, o.dim); gl.uniform1f(U.uHaze, o.haze);
+      gl.uniform2f(U.uAt, o.x, o.y); gl.uniform1f(U.uTime, time % 600);
+      gl.uniform1f(U.uAng, o.ang); gl.uniform1f(U.uOpen, o.half); gl.uniform1f(U.uSoft, OPEN.soft);
+      gl.uniform1f(U.uSee, o.see); gl.uniform1f(U.uOut, o.out); gl.uniform1f(U.uDim, o.dim); gl.uniform1f(U.uCool, o.cool);
+      const lay = o.quad && toMap(o.quad), c = o.clip;
+      gl.uniform1f(U.uCity, lay ? o.city : 0); gl.uniformMatrix3fv(U.uToMap, false, lay || NOWHERE);
+      gl.uniform4f(U.uClip, c ? c.x : 0, c ? c.y : 0, c ? c.x + c.w : innerWidth, c ? c.y + c.h : innerHeight);
       P.paint();
     },
     end() { canvas.style.display = "none"; if (P) { const lose = P.gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext(); } },
   };
 }
 const light = makeLight(document.getElementById("light"));
+if (WORLDS[start].lights) light.map(new URL(`${WORLDS[start].lights}${light.wide() ? "_big" : ""}.jpg`, new URL(WORLDS[start].src, location.href)).href);
 const gate = document.getElementById("gate"), gateWord = document.getElementById("gate-word"), plain = document.getElementById("plain");      // plain: the way round the worlds, there only while the gate is
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;      // no turning, no fan: the black only fades
-const O = { on: true, ready: false, asked: false, t0: null, a0: 0, a1: 0, time: OPEN.time, p: 0, ang: CALM ? Math.PI : OPEN.from, half: OPEN.slit, see: 0, x: null, y: null };
+const O = { on: true, ready: false, asked: false, t0: null, a0: 0, a1: 0, time: OPEN.time, p: 0, ang: CALM ? Math.PI : OPEN.from, half: 0, see: 0, city: 0, x: null, y: null };      // half: half the angle each ray has opened by; see: how much the place shows in that opening; city: how lit the tower and the lamps are
 gateWord.textContent = `Loading ${WORLDS[start].name}`;
 function enter() {
   if (!O.on || O.t0 != null) return;
@@ -465,11 +521,12 @@ function openStep(now, dt) {
     O.ready = true; gate.classList.add("ready"); gateWord.textContent = TOUCH ? "Tap to enter" : "Click to enter";
     if (O.asked) enter();
   }
-  O.see = damp(O.see, O.ready ? 1 : 0, 2.4, dt);
   let x = innerWidth * OPEN.at[0], y = innerHeight * OPEN.at[1];
   if (W && W.beacon) [x, y] = W.beacon();                 // the lantern, where the world's camera has it right now
   O.x = O.x == null ? x : damp(O.x, x, 8, dt); O.y = O.y == null ? y : damp(O.y, y, 8, dt);
-  let out = 0, dim = 1, haze = 1;
+  const quad = W && W.farQuad ? W.farQuad() : null;       // and the picture the tower and the lamps are cut from
+  O.city = damp(O.city, O.ready && quad && light.mapped ? 1 : 0, 1.4, dt);      // they come up out of the dark once the place is there
+  let out = 0, dim = 1, cool = 0;
   if (O.t0 == null) { if (!CALM) O.ang += OPEN.turn * dt; }
   else {
     O.p = clamp((now - O.t0) / (O.time * 1000));
@@ -477,11 +534,11 @@ function openStep(now, dt) {
     else {
       const e = smooth(O.p / .88);                        // the fan is open at .88; the rest is its light going out
       O.ang = O.a0 + (O.a1 - O.a0) * e;
-      O.half = OPEN.slit + (Math.PI / 2 + 2 * OPEN.soft - OPEN.slit) * Math.pow(e, 1.2);
-      out = smooth((O.p - .6) / .28); dim = 1 - smooth((O.p - .86) / .14); haze = 1 - smooth(O.p / .3);
+      O.half = Math.PI / 2 * Math.pow(e, 1.2); O.see = smooth(O.p / .08);
+      out = smooth((O.p - .6) / .28); dim = 1 - smooth((O.p - .86) / .14); cool = smooth((O.p - .5) / .36);      // the rays pale as they near the picture's own beams
     }
   }
-  light.draw({ x: O.x, y: O.y, ang: O.ang, half: O.half, see: O.see, out, dim, haze }, now / 1000);
+  light.draw({ x: O.x, y: O.y, ang: O.ang, half: O.half, see: O.see, out, dim, cool, city: O.city, quad, clip: W && W.V ? W.V : null }, now / 1000);
   if (O.p >= 1) {
     O.on = false; light.end(); gate.remove(); plain.remove(); T.arrived = now;
     try { frames[start].contentWindow.focus(); } catch (e) { /* not ready */ }

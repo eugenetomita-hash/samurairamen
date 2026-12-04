@@ -44,10 +44,10 @@ const PLUMES = [
   { layer: "far", from: [1588, 905], to: [1698, 570], w0: 32, w1: 74, n: 14, dur: 7.9, lit: 0xffe2b8, shade: 0x8f6d52, inFrame: true },   // in the city, to my left
 ];
 const WORK = [                                    // the other videos, hanging in the air
-  { id: "ad-ahealth-selfie", title: "Ad for AHEALTH", w: .326, ratio: 9 / 16, px: 860, py: 640, z: 1.55, yaw: .3, tilt: .04 },      // his selfie ad for AHEALTH's creator brief (media/ copy of Finished Videos/AHEALTH Selfie.mp4); first in the list and nearest him. It took the place of the diet lesson (health-diet, w .81, 16:9, px 500, py 455, z 1.9, yaw .5, tilt .1)
+  { id: "ti-7572057606324243743", title: "Ad for Based Bodyworks", w: .326, ratio: 9 / 16, px: 860, py: 640, z: 1.55, yaw: .3, tilt: .04 },      // the Based Bodyworks ad he picked himself by link on 2026-12-04 ("use this instead it has 200k views its a based ad": 201K views, posted 2025-11-13, its caption does not name the brand); first in the list and nearest him. It stands where the AHEALTH selfie ad was (ad-ahealth-selfie, "Ad for AHEALTH"), which had taken the place of the diet lesson (health-diet, w .81, 16:9, px 500, py 455, z 1.9, yaw .5, tilt .1)
   { id: "in-DfyKLDaqoeU", title: "Split ends removed", w: .4, ratio: 9 / 16, px: 540, py: 470, z: 1.9, yaw: .5, tilt: .1 },      // moved out to where the lesson hung (was w .326, px 860, py 640, z 1.55, yaw .3, tilt .04)
   { id: "ti-7515866358144322846", title: "6.8M views on TikTok", w: .395, ratio: 9 / 16, px: 2050, py: 470, z: 1.7, yaw: -.42, tilt: .08 },
-  { id: "ti-7670939360329485598", title: "2.4M views on TikTok", w: .4, ratio: 9 / 16, px: 2372, py: 792, z: 2.05, yaw: -.52, tilt: .02 },   // was the "4 months" lesson (health-minoxidil, w .82, 16:9, px 2320, py 800, z 2.1, yaw -.55)
+  { id: "ti-7673676730967657758", title: "Collab with Misha Tsoi", w: .4, ratio: 9 / 16, px: 2372, py: 792, z: 2.05, yaw: -.52, tilt: .02 },   // his most viewed post with Misha Tsoi (103K views, of five posts that name him). His ask of 2026-12-04, in place of the 2.4M-view TikTok (ti-7670939360329485598, "2.4M views on TikTok"), which had taken the place of the "4 months" lesson (health-minoxidil, w .82, 16:9, px 2320, py 800, z 2.1, yaw -.55)
 ];
 const MEDIA = "../media/";
 
