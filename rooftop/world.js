@@ -439,6 +439,15 @@ const FADES = (() => {
 const music = new Audio(FADES ? "sound/music.mp3" : "sound/music_quiet.mp3"); music.loop = true; music.preload = "auto"; if (FADES) music.volume = 0;
 const MUSIC = { level: .075, low: .012 };      // its loudness (quiet, and level with the other worlds' songs: this file is the loudest of the three, -9.4 LUFS; was .14 until he found it a bit too loud); and under a work video. After changing it run tools/make_quiet.py
 let musicOn = false;
+/* ------------------------------------------------------------------ the record */
+/* His asks (2026-12-04): first the song shown as a radio, after a picture of a game's radio menu; then, on seeing it:
+   "All the radios are too big... It has to be not really invasive... the Cyberpunk one will be a record spinning",
+   with a picture of the song's own record: a pink 45 with a red label. The theme draws it (.vinyl), the song's name
+   beside it. It turns 45 times a minute while the song is heard and runs down like a platter when the sound goes off
+   (frame, below). Pressing it is the sound switch. */
+const vinyl = { el: document.getElementById("vinyl"), disc: document.getElementById("spin"), on: null, spin: 0, turned: 0 };
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;      // then it does not turn
+vinyl.el.addEventListener("click", (e) => { e.stopPropagation(); ui.mute.click(); });
 const STARTS = ["pointerdown", "keydown", "touchend", "click"];      // what may start the song. On an iPhone a finger coming down does not count as a tap; its lifting does
 function startMusic() {
   if (HOST.hosted || musicOn || document.hidden || (HOST.embedded && !HOST.entered)) return;      // inside the travelling page: not before its way in has been clicked
@@ -535,6 +544,10 @@ function frame() {
   if (!HOST.driven) sound(dt);
   if (HOST.asleep) return requestAnimationFrame(frame);      // another world is on screen
   T += dt;
+  const playing = (HOST.hosted ? HOST.heard : musicOn && !music.paused) && !S.muted;      // the record: lit and turning while the song is heard
+  if (playing !== vinyl.on) { vinyl.on = playing; vinyl.el.classList.toggle("on", playing); vinyl.el.setAttribute("aria-pressed", playing); }
+  vinyl.spin = damp(vinyl.spin, playing && !STILL ? 270 : 0, playing ? 3 : 1.3, dt);      // degrees a second: 45 turns a minute
+  if (vinyl.spin > .05) { vinyl.turned = (vinyl.turned + vinyl.spin * dt) % 360; vinyl.disc.style.rotate = `${vinyl.turned.toFixed(1)}deg`; }
   const openK = Math.max(...screens.map((s) => s.k));
   if (V.band) {                       // a phone's band opens to the whole page for a work video or the swap, and closes after it
     const want = S.open || S.playing ? 1 : 0;

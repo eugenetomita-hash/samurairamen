@@ -19,7 +19,7 @@ const SAY = TOUCH ? { next: "Swipe up to travel", back: "Swipe down to go back",
 const WORLDS = [
   { key: "paris", name: "Paris", src: "paris/index.html", cue: SAY.next },
   { key: "rooftop", name: "the rooftop", src: "rooftop/index.html", cue: SAY.next },
-  { key: "shrine", name: "the shrine", src: "shrine/index.html", cue: SAY.back, up: true },
+  { key: "shrine", name: "the shrine", src: "shrine/index.html", cue: SAY.back, up: true, lead: "sound/needle_quiet.mp3" },      // lead: heard before its song where this page plays the songs (the needle of its record player coming down)
 ];
 const NAV = { numbers: 0, work: 1, about: 2 };          // where each word of the worlds' menus leads
 const LAST = WORLDS.length - 1;
@@ -80,14 +80,24 @@ const probe = document.createElement("audio"); probe.volume = .5;
 let hosted = /[?&]nofade\b/.test(location.search) || /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || probe.volume !== .5;
 setTimeout(() => { if (!hosted && probe.volume !== .5) { hosted = true; WORLDS.forEach((_, i) => { if (linked[i]) world(i).HOST.hosted = true; }); } }, 400);
 const song = new Audio(); song.loop = true; song.preload = "auto";
-const SONG = { of: -1, want: -1 };      // of: the world whose song is in the player; want: the world to be heard now (-1: none). apply() says which
+const SONG = { of: -1, want: -1, lead: false };      // of: the world whose song is in the player; want: the world to be heard now (-1: none), apply() says which; lead: the player holds that world's lead-in, the song comes after it
 function playSong() {                   // puts the player where SONG.want says: when that changes, and at every click, tap or key
   if (!hosted || O.t0 == null || document.hidden) return;      // not before the way in has been clicked
   song.muted = T.muted;
   if (SONG.want < 0) { if (!song.paused) song.pause(); return; }
-  if (SONG.of !== SONG.want) { SONG.of = SONG.want; song.src = new URL("sound/music_quiet.mp3", frames[SONG.of].contentWindow.location.href).href; }
+  const W = linked[SONG.want] ? world(SONG.want) : null, key = W && W.station ? W.station() : WORLDS[SONG.want].key;      // a world with a radio may be tuned to another world's song for as long as you stay in it
+  const of = Math.max(0, WORLDS.findIndex((w) => w.key === key));
+  if (SONG.of !== of) {
+    SONG.of = of; SONG.lead = !!WORLDS[of].lead && of === SONG.want;      // the shrine's needle comes down first: in the shrine itself, not when Paris's radio is tuned to its song
+    song.loop = !SONG.lead; song.src = new URL(SONG.lead ? WORLDS[of].lead : "sound/music_quiet.mp3", new URL(WORLDS[of].src, location.href)).href;
+  }
   if (song.paused) song.play().catch(() => {});      // refused until a click or tap has started it once
 }
+song.addEventListener("ended", () => {      // only a lead-in ends (a song goes round): now the song itself, from the same player
+  if (!SONG.lead) return;
+  SONG.lead = false; song.loop = true; song.src = new URL("sound/music_quiet.mp3", new URL(WORLDS[SONG.of].src, location.href)).href;
+  if (SONG.want >= 0 && !document.hidden) song.play().catch(() => {});
+});
 document.addEventListener("visibilitychange", () => { if (!hosted) return; if (document.hidden) song.pause(); else playSong(); });
 
 /* ------------------------------------------------------------------ what this page adds inside each world */
@@ -135,6 +145,7 @@ function link(i) {
   W.HOST.driven = typeof W.sound === "function";      // its song is faded, started and stopped from here (apply), every frame: a browser may slow the clock of a frame that is not on screen, and a song left to that clock would play on
   W.HOST.hosted = hosted;             // its song is played from here, from the one player (see "one song at a time")
   W.HOST.onMute = (m) => { T.muted = m; song.muted = m; WORLDS.forEach((_, j) => { if (j !== i && linked[j]) world(j).mute(m); }); };
+  W.HOST.onTune = () => playSong();     // another station picked on a world's radio: where this page plays the songs, it changes the record
   if (T.muted) W.mute(true);
   w.addEventListener("wheel", onWheel, { passive: true, capture: true });
   w.addEventListener("keydown", onKey, true);
@@ -525,7 +536,7 @@ function apply(now, dt) {
     if (T.goal != null && heard !== T.goal && heard !== T.here) heard = -1;      // sent across two journeys by the menu: the world in between is passed in silence
     if (heard !== SONG.want) { SONG.want = heard; playSong(); }
     if (song.muted !== T.muted) song.muted = T.muted;
-    WORLDS.forEach((_, i) => { if (linked[i]) world(i).HOST.heard = i === SONG.of && !song.paused; });
+    WORLDS.forEach((_, i) => { if (linked[i]) world(i).HOST.heard = i === SONG.want && !song.paused; });
   }
 }
 let last = performance.now(), asked = false;

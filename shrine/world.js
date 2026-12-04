@@ -374,16 +374,36 @@ const FADES = (() => {
 const music = new Audio(FADES ? "sound/music.mp3" : "sound/music_quiet.mp3"); music.loop = true; music.preload = "auto"; if (FADES) music.volume = 0;
 const MUSIC = { level: .085 };      // quiet, and level with the other worlds' songs (this file is -10.5 LUFS; was .16 until he found it a bit too loud). After changing it run tools/make_quiet.py
 let musicOn = false;
+/* The needle (his ask, 2026-12-04: "Before the actual thing starts, I want like a record player, like a little buzz").
+   Each time the song is to be heard again (on arriving here, or when the sound is switched back on) the player's arm
+   comes down first, the needle lands with its soft thump and its crackle, and only then the song comes in over it.
+   The sound is a take from ElevenLabs (sound/needle.mp3: the landing brought down, the crackle up; the three takes
+   are in ../needle-takes). NEEDLE: its loudness; how long the arm takes to come down (the theme's .arm takes as
+   long); how long the crackle is alone before the song; and head, the silence at the front of the quiet copy that
+   phones play (tools/make_quiet.py reads level and head): where the travelling page plays the songs from its one
+   player, that copy is simply played before the song, and the arm comes down during its silence. */
+const NEEDLE = { level: .5, arm: .8, lead: 1.1, head: .55 };
+const needle = new Audio(FADES ? "sound/needle.mp3" : "sound/needle_quiet.mp3"); needle.preload = "auto";
+let drop = -1;                            // seconds since the arm started down; -1: it lies on its rest
+function needleStep(dt, want) {           // true once the song may come in
+  if (!want) { if (drop >= 0) { drop = -1; needle.pause(); } return false; }
+  if (drop < 0) drop = 0;
+  const was = drop, at = FADES ? NEEDLE.arm : NEEDLE.arm - NEEDLE.head;
+  drop += dt;
+  if (was < at && drop >= at) { needle.currentTime = 0; needle.play().catch(() => {}); }
+  return drop >= NEEDLE.arm + NEEDLE.lead;
+}
 const STARTS = ["pointerdown", "keydown", "touchend", "click"];      // what may start the song. On an iPhone a finger coming down does not count as a tap; its lifting does
 function startMusic() {
   if (HOST.hosted || musicOn || document.hidden || (HOST.embedded && !HOST.entered)) return;      // inside the travelling page: not before its way in has been clicked
   music.muted = S.muted || (!FADES && !audible());       // where it cannot be faded, a song that is not to be heard yet starts silenced (the tap still unlocks it) and is stopped at once
   music.play().then(() => { musicOn = true; for (const type of STARTS) removeEventListener(type, startMusic, true); sound(0); }).catch(() => {});   // refused until the first click, tap or key
+  needle.muted = true; needle.play().then(() => { needle.pause(); needle.currentTime = 0; needle.muted = S.muted; }).catch(() => {});      // the same tap lets the needle's sound be played later
 }
 for (const type of STARTS) addEventListener(type, startMusic, true);
 document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else if (FADES) music.play().catch(() => {}); else sound(0); });
 if (!FADES) for (const type of ["pointerdown", "touchend"]) addEventListener(type, () => { if (musicOn) sound(0); }, true);      // should the phone refuse to start a song by itself on arriving here, the next tap starts it
-function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = S.muted; if (!FADES && musicOn) sound(0); }
+function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = needle.muted = S.muted; if (!FADES && musicOn) sound(0); }
 ui.mute.addEventListener("click", (e) => { e.stopPropagation(); S.muted = !S.muted; setSound(); if (HOST.onMute) HOST.onMute(S.muted); });
 /* The travelling page (../site) holds this world in a frame and drives it through this: asleep = another world is on
    screen (nothing is drawn here and the song stops); gain = how much of the song is heard while the next world opens;
@@ -396,14 +416,16 @@ function sound(dt) {
   if (HOST.hosted) return;                // the travelling page plays the song (see FADES above)
   if (!FADES) {                           // on or off (see FADES above)
     if (!musicOn || document.hidden) return;
-    const on = audible();
-    music.muted = S.muted || !on;
-    if (on && music.paused) music.play().catch(() => {}); else if (!on && !music.paused) music.pause();
+    const on = audible(), ready = needleStep(dt, on && !S.muted);      // the needle first, then the song
+    music.muted = needle.muted = S.muted || !on;
+    if (on && ready) { if (music.paused) music.play().catch(() => {}); } else if (!music.paused) music.pause();
     return;
   }
-  music.volume = clamp(damp(music.volume, musicOn && !HOST.asleep ? MUSIC.level * HOST.gain : 0, 1.6, dt));
+  const ready = needleStep(dt, musicOn && !S.muted && audible());      // the needle first: the song waits for it, stopped where it was
+  needle.volume = clamp(NEEDLE.level * HOST.gain);
+  music.volume = clamp(damp(music.volume, ready ? MUSIC.level * HOST.gain : 0, 1.6, dt));
   if (!musicOn || document.hidden) return;
-  if (HOST.asleep) { if (music.volume < .004 && !music.paused) music.pause(); }
+  if (HOST.asleep || !ready) { if (music.volume < .004 && !music.paused) music.pause(); }
   else if (music.paused) music.play().catch(() => {});
 }
 
@@ -475,6 +497,24 @@ addEventListener("pointermove", (e) => {
 });
 document.documentElement.addEventListener("pointerleave", () => disc.classList.remove("on"));
 
+/* ------------------------------------------------------------------ the record player */
+// His ask (2026-12-04): "I want there to be a record player. The Nujabes record player moving, at least somewhere in
+// the empty space." And, of the three worlds' songs, this is "the only one that I want really record style". The theme
+// draws it (.player): the pointer's record on a deck. It turns with the pointer's; the arm comes down on it for the
+// song (the needle is heard landing: see NEEDLE) and goes back to its rest when the sound is off. Pressing it is the
+// sound switch.
+const player = document.getElementById("player"), record = document.getElementById("record");
+let playerOn = null;
+player.addEventListener("click", (e) => { e.stopPropagation(); ui.mute.click(); });
+/* In a phone's band it stands under the ask, with the song's name beside it, where there is room over the travelling
+   page's cue at the foot; where there is not, it goes small into the ask's lower corner, beside the four links
+   (class "corner"). Measured, not guessed from the screen's height: the lines wrap differently on every phone. */
+function fitPlayer() {
+  player.classList.remove("corner");
+  if (V.band && player.getBoundingClientRect().bottom > innerHeight - 52) player.classList.add("corner");
+}
+addEventListener("resize", fitPlayer); document.fonts.ready.then(fitPlayer); fitPlayer();
+
 /* ------------------------------------------------------------------ every frame */
 const _p = new THREE.Vector3();
 function boxOf(points, pad = 0) {
@@ -531,10 +571,11 @@ function frame() {
     for (const m of g.mats) m.envMapIntensity = LIGHT.room * (1 - dm * .96);
   }
 
-  // --- the record at the pointer turns with the song
-  const heard = (HOST.hosted ? HOST.heard : musicOn && !music.paused) && !S.muted && !CALM;
+  // --- the record turns with the song: the one at the pointer, and the one on the record player, whose arm lies on it meanwhile
+  const playing = HOST.hosted ? HOST.heard && !S.muted : drop >= 0, heard = playing && !CALM;      // the arm is down (or on its way), the record turns
+  if (playing !== playerOn) { playerOn = playing; player.classList.toggle("on", playing); player.setAttribute("aria-pressed", playing); }
   spin = damp(spin, heard ? RPM * 6 : 0, heard ? 3 : 1.3, dt);      // degrees a second
-  if (spin > .05) { turned = (turned + spin * dt) % 360; platter.style.rotate = `${turned.toFixed(1)}deg`; }
+  if (spin > .05) { turned = (turned + spin * dt) % 360; platter.style.rotate = record.style.rotate = `${turned.toFixed(1)}deg`; }
 
   // --- what the pointer is on
   S.hover = pick();
@@ -583,4 +624,4 @@ function frame() {
   }
 })();
 window.__world = { S, V, camera, clip, play, scene, music, dim, inks, INK, guards, lamps, GUARDS, LIGHT, him: () => him, himPts: () => himPts, gate: () => gate, dip: () => { dip = 0; dipCut = false; },
-  HOST, FADES, sound, frame, startMusic, setDance, guardPts, boxOf, pick, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); for (const g of guards) setDance(g, false); } };   // for checking in the console
+  HOST, FADES, sound, frame, startMusic, needle, NEEDLE, needleAt: () => drop, setDance, guardPts, boxOf, pick, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); for (const g of guards) setDance(g, false); } };   // for checking in the console

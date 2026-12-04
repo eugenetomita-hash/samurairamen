@@ -28,7 +28,7 @@ body.aim #world { cursor: pointer; }
 .ui { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.1s ease .3s; }
 body.ready .ui { opacity: 1; }
 .ui > * { transition: opacity .5s ease; }
-.right button, .links a, .social a { pointer-events: auto; }
+.right button, .links a, .social a, .radio button { pointer-events: auto; }
 .hint.gone { opacity: 0; }
 /* on a wide window his name and lines are lettered inside the picture (world.js); the page keeps them for screen
    readers, and shows them itself when the window is tall (body.tall). In a phone's band (body.band) the name stays in
@@ -77,6 +77,15 @@ body.ready .load { opacity: 0; }
     <a href="https://www.tiktok.com/@samurairamen1" target="_blank" rel="noopener"><b>TikTok</b>@samurairamen1</a>
     <a href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener"><b>Instagram</b>@samurairamen2</a>
   </nav>
+  <!-- the song, as a small digital radio: its cover, what is on, and the page's three songs as its presets (world.js fills them) -->
+  <section class="radio" id="radio" aria-label="Radio">
+    <span class="art" aria-hidden="true"></span>
+    <div class="now">
+      <p class="song"><b id="song"></b><i class="eq" aria-hidden="true"><i></i><i></i><i></i></i></p>
+      <p class="by" id="by"></p>
+      <ul class="stations" id="stations"></ul>
+    </div>
+  </section>
   <div class="hint" id="hint">
     <p>Move to look around</p>
     <p>Scroll to step closer</p>

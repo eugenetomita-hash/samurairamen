@@ -37,14 +37,46 @@ html[data-world="paris"] {
   & .right button:hover { color: var(--gold); }
   & .cta { padding: .68em 1.3em .64em; border: 1px solid currentColor; box-shadow: 0 0 12px rgba(var(--night), .5), inset 0 0 12px rgba(var(--night), .35); }
 
-  /* ---------------------------------------------------------------- the bottom: how to move on the left, the clock on the right */
-  & .hint { left: var(--m); bottom: 1.9vw; display: grid; gap: .55em; font-weight: 400; }
+  /* ---------------------------------------------------------------- the bottom: the radio and how to move on the left, the clock on the right */
+  & .hint { left: calc(var(--m) + 5.5vw + max(13.2vw, 12.5em) + 2.2vw); bottom: 1.9vw; display: grid; gap: .55em; font-weight: 400; }      /* beside the radio, which has the corner */
+  @media (max-width: 1100px) { & .hint { left: var(--m); bottom: calc(1.9vw + 6.9em); } }      /* a narrower window: beside the radio they would reach my legs, so they stand over it */
   & .tc { right: var(--m); bottom: 1.85vw; display: flex; align-items: center; gap: .65em; font-size: 1.18em; letter-spacing: .05em; font-variant-numeric: tabular-nums; }
   & .rec { width: .5em; height: .5em; border: 1px solid var(--paper); border-radius: 50%; transition: background .2s, border-color .2s, box-shadow .2s; }
   & body.playing .rec { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 .7em rgba(255, 196, 92, .9); }
   /* my two accounts, over the clock: the small print in the corner of a cover, where the numbers can be checked */
   & .social { right: var(--m); bottom: calc(1.85vw + 2.7em); display: grid; gap: .75em; justify-items: end; font-weight: 400; }
   & .social b { margin-right: .55em; font-weight: 500; }
+
+  /* ---------------------------------------------------------------- the radio */
+  /* His asks (2026-12-04): first "a similar format" to the rooftop's radio "but not in the Cyberpunk theme"; then, on
+     seeing it: "way too big. I want it to be on the left... It has to be not really invasive. The Paris one is the
+     one that's going to be digital, but reduce the size." So there is no panel at all, only the small print of a
+     cover in the lower left corner: the song's own cover (the picture he sent with that note), its name in the
+     Didone's italic, who it is by, and the page's three songs as three preset numbers with "Off" after them. Tower
+     gold for what is on: the tuned number and its rule, and the three hairlines beside the name, which move while the
+     song is heard (body.on-air). Tuned to another world's song, the cover gives way to that song's record
+     (data-station, from world.js). */
+  & .radio { left: var(--m); bottom: 1.9vw; display: grid; grid-template-columns: 4.5vw max(13.2vw, 12.5em); gap: 1vw; align-items: center; }
+  & .art { aspect-ratio: 1; background: url("img/cover.jpg") 50% / cover; box-shadow: 0 0 0 1px rgba(251, 244, 228, .5), 0 2px 14px rgba(var(--night), .7); transition: filter .4s; }
+  & .radio[data-station="rooftop"] .art { border-radius: 50%; background: radial-gradient(circle closest-side, var(--paper) 0 5%, #e8402a 7% 37%, rgba(232, 64, 42, 0) 39%), repeating-radial-gradient(circle, #ff62b2 0 1px, #f0388f 1px 2.4px); }
+  & .radio[data-station="shrine"] .art { border-radius: 50%; background: radial-gradient(circle closest-side, #8d8a84 0 5%, #f1ead9 7% 37%, rgba(241, 234, 217, 0) 39%), repeating-radial-gradient(circle, #23232d 0 1px, #08080c 1px 2.4px); }
+  & body:not(.on-air) .art { filter: saturate(.35) brightness(.72); }
+  & .now { display: grid; gap: .46em; min-width: 0; }
+  & .song { display: flex; align-items: center; gap: .7em; min-width: 0; }
+  & .song b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 .14em .08em 0; font-family: var(--display); font-style: italic; font-weight: 500; font-size: 1.24em; letter-spacing: .01em; }
+  & .by { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; font-size: .9em; }
+  & .stations { display: flex; gap: 1.1em; margin-top: .1em; }
+  & .stations button { padding: .28em 0 .3em; font-size: .88em; letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: .8; background: linear-gradient(var(--gold), var(--gold)) 0 100% / 0 1px no-repeat; transition: color .2s, opacity .2s, background-size .3s; }
+  & .stations button:hover { color: var(--gold); opacity: 1; }
+  & .stations .on { color: var(--gold); opacity: 1; background-size: 100% 1px; }
+  & .eq { flex: none; display: flex; align-items: flex-end; gap: 2px; height: .72em; color: var(--gold); opacity: 0; transition: opacity .3s; }
+  & .eq i { width: 1px; height: 45%; background: currentColor; transform-origin: 50% 100%; }
+  & .eq i:nth-child(2) { height: 100%; } & .eq i:nth-child(3) { height: 70%; }
+  & body.on-air .eq { opacity: 1; }
+  & body.on-air .eq i { animation: paris-eq .8s ease-in-out infinite alternate; }
+  & body.on-air .eq i:nth-child(2) { animation-duration: .62s; animation-delay: -.3s; }
+  & body.on-air .eq i:nth-child(3) { animation-duration: .7s; animation-delay: -.5s; }
+  & body.tall .radio { display: none; }          /* he fills a tall window: no room beside him */
 
   /* ---------------------------------------------------------------- the focus box: hairline corners at the pointer, gold once it holds him */
   & .focus b { width: 9px; height: 9px; border: 0 solid var(--paper); filter: drop-shadow(0 0 2px rgba(var(--night), .9)); transition: width .25s, height .25s, border-color .2s; }
@@ -76,6 +108,7 @@ html[data-world="paris"] {
     & body.tall .copy { bottom: calc(22px + 2.9em); }
     & body.tall .social { bottom: 12px; gap: 1.2em; }
     & body.tall .social a { padding: .8em 0 .5em; }          /* room for a thumb */
+    & .radio { display: none; }                               /* a narrow window that is not a phone's band: no room */
 
     /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok): the picture keeps its wide shape and lies
        across the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two edges). The band
@@ -90,5 +123,12 @@ html[data-world="paris"] {
     & body.band :is(.what, .open) { font-weight: 400; max-width: 26em; }
     & body.band .social { right: auto; left: var(--m); bottom: 50px; display: flex; gap: 1.2em; font-weight: 400; }
     & body.band .social a { padding: .8em 0 .5em; }          /* room for a thumb */
+    /* the radio, over my accounts; world.js leaves it out (.none) where my lines leave no room for it */
+    & body.band .radio { display: grid; right: var(--m); bottom: 104px; grid-template-columns: 54px minmax(0, 1fr); gap: 13px; }
+    & body.band .stations { gap: 1.6em; }
+    & body.band .stations button { padding: .6em 0 .45em; }          /* room for a thumb */
+    & body.band .radio.none { display: none; }
   }
 }
+@keyframes paris-eq { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { html[data-world="paris"] .eq i { animation: none !important; } }

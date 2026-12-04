@@ -81,7 +81,7 @@ html[data-world="shrine"] {
   & .focus.under span { margin: .7em 0 0; }
   & .focus.in span { margin: 0 0 14px 2px; }
 
-  /* ---------------------------------------------------------------- the record at the pointer: black vinyl, the gate's vermilion for its label */
+  /* ---------------------------------------------------------------- the record at the pointer: black vinyl with the plain white label of the song's own record */
   /* His ask (2026-12-03): the pointer as a spinning record, for the song that plays here. The record itself turns
      (33 1/3 turns a minute while the song is heard, running down when the sound is off); the light on its grooves
      stays where it is, as it does on a real one. It grows a little over anything that can be clicked. */
@@ -90,10 +90,38 @@ html[data-world="shrine"] {
   & .disc i { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 243, 220, .6);
     background: repeating-radial-gradient(circle, #20202a 0 .8px, #08080c .8px 1.9px); }                 /* the grooves, and a paper rim so it shows against the night */
   & .disc i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%;
-    background: radial-gradient(circle, var(--paper) 0 1.4px, transparent 1.9px), linear-gradient(90deg, var(--seal) 50%, var(--shu) 50%); }      /* the label in two reds, so the turning shows; the spindle's hole */
+    background: radial-gradient(circle, #6f6c68 0 1.3px, transparent 1.8px), linear-gradient(#7d776a, #7d776a) 50% 20% / 54% 1.2px no-repeat, linear-gradient(#948e80, #948e80) 50% 82% / 40% 1px no-repeat, #f1ead9; }      /* the label: white, two of its typed lines (so the turning shows), the spindle */
   & .disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
     background: conic-gradient(from 35deg, transparent 0 6%, rgba(255, 243, 220, .36) 12%, transparent 19% 56%, rgba(255, 243, 220, .26) 62%, transparent 69%);
     -webkit-mask: radial-gradient(circle, transparent 0 7px, #000 7.6px); mask: radial-gradient(circle, transparent 0 7px, #000 7.6px); }
+
+  /* ---------------------------------------------------------------- the record player */
+  /* His ask (2026-12-04): a record player for the song that plays here, moving, somewhere in the empty space: under the
+     two buttons, over the dark trees. It is the pointer's record on a black lacquer deck, seen from above: the record
+     turns while the song is heard (world.js, with the pointer's), the arm lies on it then and goes back to its rest
+     when the sound is off, and the small lamp is the gate's vermilion while it plays. Pressing it is the sound switch.
+     Smaller since his second note that day ("All the radios are too big... not really invasive"), and with the plain
+     white label of the song's own record, from the picture he sent with it.
+     --u is its measure: the deck is 13 by 9.4 of them. */
+  & .player { --u: .78vw; right: var(--m); top: 5.7vw; display: grid; justify-items: end; gap: .8em; text-align: right; white-space: nowrap; }
+  & .deck { position: relative; display: block; width: calc(13 * var(--u)); height: calc(9.4 * var(--u)); border-radius: calc(.45 * var(--u)); background: linear-gradient(155deg, #1f1c29, #0b0a11 72%); box-shadow: inset 0 0 0 1px rgba(255, 243, 220, .36), 0 4px 22px rgba(var(--night), .85); }
+  & .deck::before { content: ""; position: absolute; left: calc(.55 * var(--u)); top: calc(.55 * var(--u)); width: calc(8.3 * var(--u)); height: calc(8.3 * var(--u)); border-radius: 50%; background: #2c2a37; box-shadow: inset 0 0 0 1px rgba(255, 243, 220, .16); }      /* the platter's edge, under the record */
+  & .record { position: absolute; left: calc(.9 * var(--u)); top: calc(.9 * var(--u)); width: calc(7.6 * var(--u)); height: calc(7.6 * var(--u)); border-radius: 50%; background: repeating-radial-gradient(circle, #23232d 0 1px, #08080c 1px 2.6px); box-shadow: inset 0 0 0 1px rgba(255, 243, 220, .42); }
+  & .record::before { content: ""; position: absolute; inset: 32%; border-radius: 50%; background: radial-gradient(circle, #6f6c68 0 calc(.1 * var(--u)), #dcd8cf calc(.13 * var(--u)) calc(.19 * var(--u)), rgba(220, 216, 207, 0) calc(.23 * var(--u))), linear-gradient(#7d776a, #7d776a) 50% 19% / 50% 4.5% no-repeat, linear-gradient(#948e80, #948e80) 50% 29% / 32% 3.5% no-repeat, linear-gradient(#948e80, #948e80) 50% 83% / 58% 4% no-repeat, #f1ead9; }      /* the label: plain white, three of its typed lines (so the turning shows), the spindle */
+  & .deck::after { content: ""; position: absolute; left: calc(.9 * var(--u)); top: calc(.9 * var(--u)); width: calc(7.6 * var(--u)); height: calc(7.6 * var(--u)); border-radius: 50%;      /* the light on the grooves stays where it is */
+    background: conic-gradient(from 35deg, transparent 0 6%, rgba(255, 243, 220, .3) 12%, transparent 19% 56%, rgba(255, 243, 220, .2) 62%, transparent 69%);
+    -webkit-mask: radial-gradient(circle, transparent 0 calc(1.42 * var(--u)), #000 calc(1.48 * var(--u))); mask: radial-gradient(circle, transparent 0 calc(1.42 * var(--u)), #000 calc(1.48 * var(--u))); }
+  /* the arm: a point at its pivot, turned about it. At rest it lies beside the record; playing, its head is on the outer grooves */
+  & .arm { position: absolute; left: calc(10.2 * var(--u)); top: calc(1.9 * var(--u)); width: 0; height: 0; rotate: -4deg; filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, .6)); transition: rotate .9s cubic-bezier(.3, .1, .2, 1); }
+  & .player.on .arm { rotate: 29deg; }
+  & .arm::before { content: ""; position: absolute; left: calc(-.4 * var(--u)); top: calc(-1.15 * var(--u)); width: calc(.8 * var(--u)); height: calc(7.6 * var(--u));      /* its weight, its tube, its head */
+    background: linear-gradient(#cdc3ae, #cdc3ae) 50% 0 / calc(.8 * var(--u)) calc(.8 * var(--u)) no-repeat, linear-gradient(var(--paper), var(--paper)) 50% 100% / calc(.72 * var(--u)) calc(1.2 * var(--u)) no-repeat, linear-gradient(var(--paper), var(--paper)) 50% 0 / calc(.2 * var(--u)) 95% no-repeat; }
+  & .arm::after { content: ""; position: absolute; left: calc(-.75 * var(--u)); top: calc(-.75 * var(--u)); width: calc(1.5 * var(--u)); height: calc(1.5 * var(--u)); border-radius: 50%; background: radial-gradient(circle, #0b0a11 0 28%, #cdc3ae 31% 47%, #3a3744 50%); }      /* its pivot */
+  & .lamp { position: absolute; right: calc(.8 * var(--u)); bottom: calc(.75 * var(--u)); width: calc(.5 * var(--u)); height: calc(.5 * var(--u)); min-width: 4px; min-height: 4px; border: 1px solid rgba(255, 243, 220, .6); border-radius: 50%; transition: background .2s, border-color .2s, box-shadow .2s; }
+  & .player.on .lamp { background: var(--shu); border-color: var(--shu); box-shadow: 0 0 .7em rgba(255, 107, 46, .9); }
+  & .title { font-weight: 400; letter-spacing: .04em; transition: color .2s; }
+  & .title b { margin-right: .7em; font-family: var(--display); font-weight: 700; font-size: 1.28em; letter-spacing: .02em; }
+  & .player:hover .title { color: var(--shu); }
 
   & .load { font-family: var(--display); font-weight: 500; font-size: 1.4em; letter-spacing: .06em; }
   & .load.failed { font-family: inherit; font-size: 1em; letter-spacing: .02em; }
@@ -107,6 +135,7 @@ html[data-world="shrine"] {
   & body.tall .contact { justify-items: start; text-align: left; }
   & body.tall .offer { order: 0; margin: .7em 0 0; max-width: none; }          /* stacked under the other block, it reads as that block's unless the heading comes first */
   & body.tall .contact h2 { font-size: 2.1em; }
+  & body.tall .player { display: none; }
 
   @media (max-width: 760px) {
     --m: 16px;
@@ -115,6 +144,7 @@ html[data-world="shrine"] {
     & body.tall .foot { inset: auto calc(var(--m) + 26px) 12px var(--m); }      /* clear of the travelling page's cue, which stands on the right edge */
     & .more { margin-top: .5em; } & .more a { padding: .8em 0 .5em; }          /* room for a thumb */
     & body.tall .logo { font-size: 18px; }
+    & .player { display: none; }                               /* a narrow window that is not a phone's band: no room */
 
     /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok): the picture keeps its wide shape and lies
        across the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two edges). The band
@@ -130,6 +160,12 @@ html[data-world="shrine"] {
     & body.band .contact { justify-items: start; text-align: left; }
     & body.band .contact h2 { font-size: 1.7em; }
     & body.band .offer { order: 0; margin: .6em 0 0; max-width: none; line-height: 1.5; }
+    /* the record player: under the ask, the song's name beside it; or small in the ask's lower corner, beside the links (.corner: world.js, by the room there is) */
+    & body.band .player { --u: 6.2px; display: flex; align-items: center; gap: 14px; justify-self: start; text-align: left; }
+    & body.band .title b { display: block; margin: 0 0 .5em; }
+    & body.band .player.corner { --u: 5px; position: absolute; right: 0; top: auto; bottom: 0; }
+    & body.band .player.corner .title { display: none; }
     @media (max-height: 660px) { & body.band .foot { inset: calc(var(--band-bottom) + 16px) var(--m) auto; gap: 1.2em; } & body.band .offer { display: none; } }      /* a short screen: the ask keeps its heading, my address and the four links */
   }
 }
+@media (prefers-reduced-motion: reduce) { html[data-world="shrine"] .arm { transition: none; } }

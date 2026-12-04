@@ -29,7 +29,7 @@ body.aim #world { cursor: pointer; }
 .ui { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.1s ease .3s; }
 body.ready .ui { opacity: 1; }
 .ui > * { transition: opacity .5s ease; }
-.right :is(button, a), .links a, .contact a { pointer-events: auto; }
+.right :is(button, a), .links a, .contact a, .player { pointer-events: auto; }
 .contact a { user-select: text; }
 .hint.gone { opacity: 0; }
 /* on a wide window his name is lettered on the gate's posts (world.js); the page keeps it for screen readers, and
@@ -83,6 +83,11 @@ body.ready .load { opacity: 0; }
         <a href="https://www.instagram.com/samurairamen2/" target="_blank" rel="noopener">Instagram</a>
       </nav>
     </section>
+    <!-- the song, as a record player: the record turns while it is heard, the arm goes back to its rest when the sound is off; pressing it is the sound switch (world.js) -->
+    <button class="player" id="player" type="button" aria-pressed="false" aria-label="Record player, playing Luv(sic) by Nujabes and Shing02. Press to switch the sound on or off.">
+      <span class="deck" aria-hidden="true"><i class="record" id="record"></i><i class="arm"></i><i class="lamp"></i></span>
+      <span class="title"><b>Luv(sic)</b>Nujabes, Shing02</span>
+    </button>
   </div>
   <div class="hint" id="hint">
     <p>Move to look around</p>

@@ -267,6 +267,57 @@ const FADES = (() => {
 const music = new Audio(FADES ? "sound/music.mp3" : "sound/music_quiet.mp3"); music.loop = true; music.preload = "auto"; if (FADES) music.volume = 0;
 const MUSIC = { level: .12 };      // quiet, under the page (about -32 LUFS; was .22 until he found it a bit too loud). After changing it run tools/make_quiet.py: phones play a copy with this level in the file. The three worlds' songs are set to sound equally loud: this file is the softest of the three (-13.5 LUFS), so its number is the highest
 let musicOn = false;
+/* ------------------------------------------------------------------ the radio */
+/* His asks (2026-12-04). First, with a picture of a game's radio menu, for the rooftop, and for this world "a similar
+   format, but not in the Cyberpunk theme". Then, on seeing it: "way too big. I want it to be on the left... It has to
+   be not really invasive. The Paris one is the one that's going to be digital, but reduce the size." So this is the
+   one radio of the three worlds (the other two show their song as a record), and a small one: the song's cover, its
+   name and who it is by, and the page's three songs as three preset numbers with "Off" after them (.radio in the
+   theme). This world's own is tuned in when you arrive; another can be picked while you stay here, and lasts until
+   you leave; "Off" is the sound switch. `level` is each song's loudness: this world's own is MUSIC.level, the other
+   two are copies of the other worlds' MUSIC.level (tools/make_quiet.py says so if they drift apart). */
+const STATIONS = [
+  { key: "rooftop", freq: "24.7", title: "I Really Want to Stay at Your House", by: "Rosa Walton, Hallie Coggins", level: .075 },
+  { key: "paris", freq: "47.0", title: "Amour plastique", by: "Videoclub", level: MUSIC.level },
+  { key: "shrine", freq: "99.2", title: "Luv(sic)", by: "Nujabes, Shing02", level: .085 },
+];
+const OWN = 1;                           // this world's own station
+let station = OWN, tuned = OWN;         // the one asked for; the one the player holds
+const songOf = (i) => (i === OWN ? "" : `../${STATIONS[i].key}/`) + (FADES ? "sound/music.mp3" : "sound/music_quiet.mp3");
+const radio = { el: document.getElementById("radio"), song: document.getElementById("song"), by: document.getElementById("by"), rows: [], onAir: null };
+{
+  const list = document.getElementById("stations");
+  const row = (i, text, label) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.textContent = text; b.setAttribute("aria-label", label);
+    b.addEventListener("click", (e) => { e.stopPropagation(); tune(i); });
+    li.append(b); list.append(li); radio.rows.push({ i, b });
+  };
+  STATIONS.forEach((s, i) => row(i, s.freq, `${s.freq}: ${s.title}, ${s.by}`));
+  row(-1, "Off", "Sound off");
+}
+function showRadio() {
+  const at = S.muted ? -1 : station, s = STATIONS[station];
+  for (const r of radio.rows) { r.b.classList.toggle("on", r.i === at); r.b.setAttribute("aria-pressed", r.i === at); }
+  radio.el.dataset.station = s.key;       // the theme shows that song's cover, or its record
+  radio.song.textContent = radio.song.title = s.title; radio.by.textContent = s.by;
+}
+function tune(i) {                        // a station, or -1 for none
+  if (i < 0) S.muted = true; else { S.muted = false; station = i; }
+  setSound(); if (HOST.onMute) HOST.onMute(S.muted);
+  if (HOST.onTune) HOST.onTune();         // where the travelling page plays the songs, it changes the record
+  startMusic(); if (!HOST.hosted) sound(0);
+}
+/* In a phone's band it stands over my two accounts, under my lines; where the lines leave no room for it, it is left
+   out (class "none"). Measured, not guessed from the screen's height: the lines wrap differently on every phone. */
+const radioRoom = { copy: document.querySelector(".copy"), social: document.querySelector(".social") };
+function fitRadio() {
+  radio.el.classList.remove("none");
+  if (!V.band) return;
+  const room = radioRoom.social.getBoundingClientRect().top - radioRoom.copy.getBoundingClientRect().bottom;
+  if (radio.el.offsetHeight + 30 > room) radio.el.classList.add("none");      // 30: the air above and under it
+}
+addEventListener("resize", fitRadio); document.fonts.ready.then(fitRadio); showRadio(); fitRadio();
 const STARTS = ["pointerdown", "keydown", "touchend", "click"];      // what may start the song. On an iPhone a finger coming down does not count as a tap; its lifting does
 function startMusic() {
   if (HOST.hosted || musicOn || document.hidden || (HOST.embedded && !HOST.entered)) return;      // inside the travelling page: not before its way in has been clicked
@@ -276,25 +327,29 @@ function startMusic() {
 for (const type of STARTS) addEventListener(type, startMusic, true);
 document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else if (FADES) music.play().catch(() => {}); else sound(0); });
 if (!FADES) for (const type of ["pointerdown", "touchend"]) addEventListener(type, () => { if (musicOn) sound(0); }, true);      // should the phone refuse to start a song by itself on arriving here, the next tap starts it
-function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = S.muted; if (!FADES && musicOn) sound(0); }
+function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = S.muted; showRadio(); if (!FADES && musicOn) sound(0); }
 ui.mute.addEventListener("click", (e) => { e.stopPropagation(); S.muted = !S.muted; setSound(); if (HOST.onMute) HOST.onMute(S.muted); });
 /* The travelling page (../site) holds this world in a frame and drives it through this: asleep = another world is on
    screen (nothing is drawn here and the song stops); gain = how much of the song is heard while the next world opens;
    onMute = it is told when sound is switched off here, so the other worlds follow; hosted = that page plays this world's
    song itself, from its one player (see FADES above), and heard = it is playing it right now. Opened alone, the page
    ignores all of it. */
-const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null, driven: false, hosted: false, heard: false };      // driven: the travelling page calls sound() itself every frame (a hidden frame's own clock may be slowed by the browser)
+const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null, onTune: null, driven: false, hosted: false, heard: false };      // onTune: it is told when another station is picked here. driven: the travelling page calls sound() itself every frame (a hidden frame's own clock may be slowed by the browser)
 const audible = () => !HOST.asleep && HOST.gain >= .5;      // without fades: is this world's song the one to be heard now
 function sound(dt) {
+  if (HOST.asleep && station !== OWN) { station = OWN; showRadio(); }      // left: the next visit finds this world's own station again
   if (HOST.hosted) return;                // the travelling page plays the song (see FADES above)
   if (!FADES) {                           // on or off (see FADES above)
     if (!musicOn || document.hidden) return;
+    if (tuned !== station) { tuned = station; music.src = songOf(tuned); }
     const on = audible();
     music.muted = S.muted || !on;
     if (on && music.paused) music.play().catch(() => {}); else if (!on && !music.paused) music.pause();
     return;
   }
-  music.volume = clamp(damp(music.volume, musicOn && !HOST.asleep ? MUSIC.level * HOST.gain : 0, 1.6, dt));
+  const change = tuned !== station;       // another station was picked: this one goes down, the file is changed, the new one comes up
+  music.volume = clamp(damp(music.volume, musicOn && !HOST.asleep && !change ? STATIONS[tuned].level * HOST.gain : 0, change ? 9 : 1.6, dt));
+  if (change && music.volume < .004) { tuned = station; music.src = songOf(tuned); }
   if (!musicOn || document.hidden) return;
   if (HOST.asleep) { if (music.volume < .004 && !music.paused) music.pause(); }
   else if (music.paused) music.play().catch(() => {});
@@ -467,6 +522,8 @@ function frame() {
   if (!HOST.driven) sound(dt);
   if (HOST.asleep) return requestAnimationFrame(frame);      // another world is on screen
   T += dt;
+  const onAir = (HOST.hosted ? HOST.heard : musicOn && !music.paused) && !S.muted;      // the radio's light, and the meter on its tuned row
+  if (onAir !== radio.onAir) { radio.onAir = onAir; document.body.classList.toggle("on-air", onAir); }
 
   // --- the camera: the pointer slides it a hand's width, scrolling steps it closer; it keeps looking at the same spot
   S.sx = damp(S.sx, S.mx, 3.2, dt); S.sy = damp(S.sy, S.my, 3.2, dt); S.walkS = damp(S.walkS, S.walk, 3, dt);
@@ -543,4 +600,4 @@ function frame() {
 const beaconV = new THREE.Vector3();
 const beacon = () => { camera.updateMatrixWorld(); at(BEACON[0], BEACON[1], FARZ, beaconV).project(camera); return [V.x + (beaconV.x + 1) / 2 * V.w, V.y + (1 - beaconV.y) / 2 * V.h]; };
 window.__world = { S, V, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, PAINT, paintPoint, strokes: () => strokes, him: () => him, himPts: () => himPts,
-  HOST, FADES, sound, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); } };   // for checking in the console
+  HOST, FADES, sound, frame, startMusic, STATIONS, tune, station: () => STATIONS[station].key, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); } };   // for checking in the console
