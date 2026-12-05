@@ -180,6 +180,43 @@ function makeFlies() {
   flies.frustumCulled = false; flies.renderOrder = ORDER.flies; scene.add(flies);
 }
 
+/* A few maple leaves come down (his word, 2026-12-05, on "a little life in each place": "Let's just do number 4 as
+   well"; the picture has a red maple at its upper left). Each falls in its own time from above the picture's top edge,
+   rocking from side to side and turning over, and stays away a while before it comes again: two or three in the air at
+   once. They fall to the sides of him and behind, like the fireflies, and go dark with the place when the lights dip. */
+let leaves = null;
+function makeLeaves() {
+  const N = 8, pos = [], seed = [];
+  let r = 23; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < N; n++) { const side = rnd() < .6 ? -1 : 1; pos.push(side * (.55 + rnd() * 2.7), 0, -(1.7 + rnd() * 3.4)); seed.push(rnd(), rnd(), rnd(), rnd()); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("aSeed", new THREE.Float32BufferAttribute(seed, 4));
+  leaves = new THREE.Points(geo, new THREE.ShaderMaterial(flat({
+    uniforms: { uTime: { value: 0 }, uSize: { value: 30 }, uDim: dim },
+    vertexShader: `attribute vec4 aSeed; uniform float uTime, uSize; varying float vShow, vTurn, vFlip, vTone;
+      void main() {
+        float top = 1.15 + .95 * -position.z;                                    // metres up: just above the picture's top edge at its distance
+        float fall = top / (.5 + .25 * aSeed.y), every = fall + 5. + 13. * aSeed.x;      // seconds on its way down, and until it comes again
+        float t = mod(uTime + aSeed.z * every, every) / fall, sw = t * fall;      // 0..1 while it falls; seconds since it let go
+        vec3 p = position + vec3(sin(sw * (1.1 + .7 * aSeed.w) + aSeed.x * 20.) * .2 + sw * .05 * (aSeed.z - .4), top * (1. - t), sin(sw * .9 + aSeed.y * 20.) * .1);
+        vec4 mv = modelViewMatrix * vec4(p, 1.);
+        vShow = step(t, 1.) * (1. - smoothstep(.95, 1., t));                      // it is gone as it reaches the ground
+        vTurn = sw * (1.3 + 1.4 * aSeed.w) * (aSeed.x < .5 ? 1. : -1.) + aSeed.z * 6.;
+        vFlip = cos(sw * (2.1 + 1.7 * aSeed.y) + aSeed.w * 6.); vTone = aSeed.w;
+        gl_PointSize = uSize * (.8 + .5 * aSeed.x) / -mv.z; gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying float vShow, vTurn, vFlip, vTone; ${DARK}
+      void main() {
+        vec2 q = gl_PointCoord - .5; float cs = cos(vTurn), sn = sin(vTurn); q = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
+        q.y /= max(.22, abs(vFlip));                                             // seen nearly edge-on as it turns over
+        float edge = .5 + .5 * pow(abs(cos(atan(q.y, q.x) * 2.5)), .7);          // five points, as a maple's
+        float m = (1. - smoothstep(edge - .16, edge, length(q) * 2.)) * vShow;
+        if (m < .01) discard;
+        gl_FragColor = vec4(dark(mix(vec3(.6, .09, .05), vec3(.92, .4, .1), vTone) * (.5 + .32 * abs(vFlip))), m);
+      }`,
+  })));
+  leaves.frustumCulled = false; leaves.renderOrder = ORDER.flies - .02; scene.add(leaves);
+}
+
 /* ------------------------------------------------------------------ the guards: two of Kurojima's samurai on the path */
 // His ask (2026-12-03): pull some of the 3D models we made for Kurojima into this world. These are the game's own
 // soldiers in their armour, as the history Shorts dress them, each with its sheathed sword, an idle clip and a dance
@@ -319,17 +356,45 @@ const LAZY = (() => { try { return /[?&]lazyclip\b/.test(location.search) || /[?
 const clip = document.createElement("video");
 clip.src = "img/him.mp4"; clip.loop = false; clip.muted = clip.defaultMuted = true; clip.volume = 0; clip.playsInline = true; clip.preload = LAZY ? "none" : "auto";
 const clipTex = new THREE.VideoTexture(clip);
-let stillT = 1.196, clipReady = false, him = null, himAlpha = null, himPts = [];
+/* Me, sharper, as in Paris (his word on the other two places, 2026-12-05: "let's sharpen both of those"). The cut-out
+   and the clip are made from an upscaled copy of the same clip (make_shrine_him_hd.py) and hold one and a half times
+   the pixels each way; the clip is 2160 x 1638. Where the window shows me smaller than that both are read through
+   smaller copies of themselves (mipmaps, here and for the still below). A phone that cannot play a picture this large
+   gets the 720p clip it had before. He rests on another frame now (3.07 s: he stands still there, facing the phone). */
+clipTex.generateMipmaps = true; clipTex.minFilter = THREE.LinearMipmapLinearFilter;
+clip.addEventListener("error", () => {
+  if (/him_720/.test(clip.src)) return;
+  clipReady = false; clip.src = "img/him_720.mp4"; clip.load();
+  if (S.playing) clip.play().catch(() => {});
+});
+const RIM = (() => { try { const m = /[?&]rim=(\d)/.exec(location.search) || /[?&]rim=(\d)/.exec(parent.location.search); return m ? +m[1] : 0; } catch (e) { return 0; } })();      // ?rim=1 or 2, a try-out: the place's light on his edges (off unless asked for)
+/* He breathes (his word, 2026-12-05, on "a little life in each place": "Let's just do number 4 as well"). At rest his
+   card rises a few millimetres from the hips up and settles, and leans a hair from side to side; his feet stay where
+   they are. Not while his clip plays (then he moves himself), and not where motion is to be spared. */
+const HIM_VERT = `uniform float uTime, uBreath, uTall; varying vec2 vUv;
+  void main() {
+    vUv = uv; vec3 p = position;
+    p.y += uTall * uBreath * .006 * smoothstep(.36, .68, uv.y) * pow(.5 + .5 * sin(uTime * 1.43), 1.5);      // from the hips up, a breath every four seconds and a bit
+    p.x += uTall * uBreath * .004 * uv.y * uv.y * sin(uTime * .57 + 1.3);                                       // and he leans a hair, slowly
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+  }`;
+let stillT = 3.065, clipReady = false, him = null, himAlpha = null, himPts = [];
 const park = () => { try { clip.currentTime = stillT; } catch (e) { /* not loaded yet */ } };
 clip.addEventListener("loadeddata", park);
 clip.addEventListener("seeked", () => { himMat.uniforms.uClip.value = clipTex; clipTex.needsUpdate = true; clipReady = true; });      // the card takes the clip only once it has a frame to show
 const himMat = new THREE.ShaderMaterial(flat({
-  uniforms: { uStill: { value: black }, uClip: { value: black }, uLive: { value: 0 }, uDim: dim }, vertexShader: VERT,
-  fragmentShader: `uniform sampler2D uStill, uClip; uniform float uLive; varying vec2 vUv; ${DARK}
+  uniforms: { uStill: { value: black }, uClip: { value: black }, uLive: { value: 0 }, uDim: dim, uTime: { value: 0 }, uBreath: { value: 0 }, uTall: { value: 1 }, uRim: { value: RIM } }, vertexShader: HIM_VERT,
+  fragmentShader: `uniform sampler2D uStill, uClip; uniform float uLive, uRim; varying vec2 vUv; ${DARK}
+    float cutAt(vec2 p, float b) { p = clamp(p, 0., 1.); return mix(texture2D(uStill, p, b).a, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + max(p.x, .006) * .5, p.y), b).g), uLive); }      // how much of him is there, read soft
     void main() {
-      vec4 s = texture2D(uStill, vUv);
-      vec4 v = vec4(texture2D(uClip, vec2(vUv.x * .5, vUv.y)).rgb, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + vUv.x * .5, vUv.y)).g));
+      vec4 s = texture2D(uStill, vUv, -.5);          // -.5: the sharper of two copies a little longer
+      vec4 v = vec4(texture2D(uClip, vec2(vUv.x * .5, vUv.y), -.5).rgb, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + max(vUv.x, .006) * .5, vUv.y), -.5).g));
       vec4 c = mix(s, v, uLive);
+      if (uRim > 0.) {      // the lanterns at either side catch his edges, most where they hang
+        float open = max(1. - cutAt(vUv + vec2(-.012, .002), 2.), 1. - cutAt(vUv + vec2(.012, .002), 2.));
+        float rim = smoothstep(.45, 1., open) * (.35 + .65 * smoothstep(1., .3, vUv.y));      // a thin line down each side
+        c.rgb += vec3(1., .52, .22) * rim * uRim * .24 * (.55 + .9 * dot(c.rgb, vec3(.3, .6, .1)));
+      }
       gl_FragColor = vec4(dark(c.rgb), c.a);
     }`,
 }));
@@ -337,6 +402,7 @@ function makeHim(tex, L) {
   const [a, b, c, d] = L.corners;                         // his frame's corners on the plate: top left, top right, bottom right, bottom left
   himMat.uniforms.uStill.value = tex;
   him = new THREE.Mesh(patch(L.corners, HIM_Z, 4, 12), himMat); him.frustumCulled = false; him.renderOrder = ORDER.him; scene.add(him);
+  him.geometry.computeBoundingBox(); himMat.uniforms.uTall.value = him.geometry.boundingBox.max.y - him.geometry.boundingBox.min.y;      // his card's height, metres: the breath is measured against it
   const cv = document.createElement("canvas"); cv.width = tex.image.width; cv.height = tex.image.height;
   const g2 = cv.getContext("2d", { willReadFrequently: true }); g2.drawImage(tex.image, 0, 0);
   himAlpha = { w: cv.width, h: cv.height, d: g2.getImageData(0, 0, cv.width, cv.height).data };
@@ -550,6 +616,7 @@ function frame() {
   // --- him: the still until the clip is ready, then the clip (parked on the still's frame while he is not playing)
   S.live = clipReady ? 1 : 0;
   himMat.uniforms.uLive.value = S.live;
+  himMat.uniforms.uTime.value = T; himMat.uniforms.uBreath.value = damp(himMat.uniforms.uBreath.value, S.playing || CALM ? 0 : 1, 4, dt);
   if (!S.playing && clipReady && Math.abs(clip.currentTime - stillT) > .03 && !clip.seeking) park();
 
   // --- the loop's dark moment
@@ -565,6 +632,7 @@ function frame() {
   dim.value = dm;
   if (glow) { glow.material.uniforms.uTime.value = CALM ? 0 : T; glow.material.uniforms.uScale.value = U * renderer.getPixelRatio(); glow.material.uniforms.uPow.value = (1 - dm) * (1 + 1.3 * relit); }
   if (flies) { flies.material.uniforms.uTime.value = CALM ? 2 : T; flies.material.uniforms.uSize.value = .09 * F * U * renderer.getPixelRatio(); }      // each one's soft light, 9 cm across where it is
+  if (leaves) { leaves.material.uniforms.uTime.value = T; leaves.material.uniforms.uSize.value = .075 * F * U * renderer.getPixelRatio(); }      // a leaf 7 or 8 cm across where it is
   for (const m of inks) m.material.uniforms.uShow.value = damp(m.material.uniforms.uShow.value, INK.show, 2.2, dt);
   for (const l of lamps) l.intensity = l.userData.full * (1 - dm * .96);
   for (const g of guards) {
@@ -612,9 +680,9 @@ function frame() {
     stillT = L.still_time;
     const [farTex, gateTex, groundTex, himTex] = await Promise.all([load("img/far.jpg"), load("img/gate.webp"), load("img/ground.png"), load("img/him.png")]);
     for (const t of [farTex, groundTex]) { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true; }
-    himTex.generateMipmaps = false; himTex.minFilter = THREE.LinearFilter; himTex.needsUpdate = true;
+    himTex.generateMipmaps = true; himTex.minFilter = THREE.LinearMipmapLinearFilter; himTex.needsUpdate = true;
     farMat.uniforms.uMap.value = farTex; floorMat.uniforms.uMap.value = farTex; floorMat.uniforms.uGround.value = groundTex;
-    makeGate(gateTex, L); makeGlow(L); if (!CALM) makeFlies(); makeHim(himTex, L);
+    makeGate(gateTex, L); makeGlow(L); if (!CALM) { makeFlies(); makeLeaves(); } makeHim(himTex, L);
     await document.fonts.load(FACE(100), "SAMURAI° RAMEN").catch(() => {});      // the posts are lettered with the page's own display face
     makeInk(L); layOut();
     if (!clipReady && !LAZY) clip.load();      // asked for outright, as Paris does: an iPhone may not begin loading a clip it was only given the address of. Not once the card shows it: loading again would empty it for a moment
@@ -627,5 +695,5 @@ function frame() {
     console.error(err);
   }
 })();
-window.__world = { S, V, camera, clip, play, scene, music, dim, inks, INK, guards, lamps, GUARDS, LIGHT, him: () => him, himPts: () => himPts, gate: () => gate, dip: () => { dip = 0; dipCut = false; },
+window.__world = { S, V, camera, clip, play, scene, music, dim, inks, INK, guards, lamps, GUARDS, LIGHT, him: () => him, himPts: () => himPts, himMat, leaves: () => leaves, clock: (t) => (t === undefined ? T : (T = t)), gate: () => gate, dip: () => { dip = 0; dipCut = false; },
   HOST, FADES, sound, frame, startMusic, needle, NEEDLE, needleAt: () => drop, setDance, guardPts, boxOf, pick, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); for (const g of guards) setDance(g, false); } };   // for checking in the console

@@ -242,9 +242,37 @@ function card(x0, y0, x1, y1, z, anchor) {
 }
 const flat = (o) => Object.assign(o, { transparent: true, depthTest: false, depthWrite: false });
 let him = null, himAlpha = null, layers = null;
+const RIM = (() => { try { const m = /[?&]rim=(\d)/.exec(location.search) || /[?&]rim=(\d)/.exec(parent.location.search); return m ? +m[1] : 0; } catch (e) { return 0; } })();      // ?rim=1 or 2, a try-out: the place's light on his edges (off unless asked for)
+/* He breathes (his word, 2026-12-05, on "a little life in each place": "Let's just do number 4 as well"). At rest his
+   card rises a few millimetres from the hips up and settles, and leans a hair from side to side; his feet stay where
+   they are. Not while the swap plays (then the filmed clip itself is shown), and not where motion is to be spared. */
+const HIM_VERT = `uniform float uTime, uBreath, uTall; varying vec2 vUv;
+  void main() {
+    vUv = uv; vec3 p = position;
+    p.y += uTall * uBreath * .006 * smoothstep(.5, .78, uv.y) * pow(.5 + .5 * sin(uTime * 1.43), 1.5);      // from the hips up, a breath every four seconds and a bit
+    p.x += uTall * uBreath * .004 * uv.y * uv.y * sin(uTime * .57 + 1.3);                                       // and he leans a hair, slowly
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+  }`;
+// His picture is stored as the screen shows colour (sRGB), read as light and written back the same way, as the plain
+// material it replaces did: uTint darkens him with the place when a work video opens, uOpacity lets the swap take over.
+const himMat = new THREE.ShaderMaterial(flat({
+  uniforms: { uMap: { value: null }, uOpacity: { value: 1 }, uTint: { value: 1 }, uTime: { value: 0 }, uBreath: { value: 0 }, uTall: { value: 1 }, uRim: { value: RIM } }, vertexShader: HIM_VERT,
+  fragmentShader: `uniform sampler2D uMap; uniform float uOpacity, uTint, uRim; varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(uMap, vUv, -.5);          // -.5: the sharper of two copies a little longer
+      if (uRim > 0.) {      // the low sun behind him, at the right, catches that side of him
+        float rim = smoothstep(.45, 1., 1. - texture2D(uMap, clamp(vUv + vec2(.026, .005), 0., 1.), 2.).a);      // a thin line down that side
+        c.rgb += vec3(1., .6, .3) * rim * uRim * .2 * (.55 + .9 * dot(c.rgb, vec3(.3, .6, .1)));
+      }
+      gl_FragColor = vec4(c.rgb * uTint, c.a * uOpacity);
+      #include <colorspace_fragment>
+    }`,
+}));
 function makeHim(tex, L) {
   const [x0, y0, x1, y1] = L.him, feet = onGround(L.feet_x, L.feet - 3), z = -feet.z;
-  him = new THREE.Mesh(card(x0, y0, x1, y1, z, feet), new THREE.MeshBasicMaterial(flat({ map: tex })));
+  himMat.uniforms.uMap.value = tex;
+  him = new THREE.Mesh(card(x0, y0, x1, y1, z, feet), himMat);
+  him.geometry.computeBoundingBox(); himMat.uniforms.uTall.value = him.geometry.boundingBox.max.y - him.geometry.boundingBox.min.y;      // his card's height, metres: the breath is measured against it
   him.position.copy(feet); him.renderOrder = ORDER.him; scene.add(him);
   const c = document.createElement("canvas"); c.width = tex.image.width; c.height = tex.image.height;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(tex.image, 0, 0);
@@ -592,7 +620,10 @@ function frame() {
   // --- the place and him
   placeMat.uniforms.uMix.value = S.mix; placeMat.uniforms.uDark.value = .6 * ease(openK);
   farMat.uniforms.uDark.value = 1 - (1 - .32 * S.mix) * (1 - .6 * ease(openK));
-  if (him) { him.material.opacity = 1 - smooth(S.mix * 1.6); him.material.color.setScalar(1 - .6 * ease(openK)); }
+  if (him) {
+    const u = himMat.uniforms; u.uOpacity.value = 1 - smooth(S.mix * 1.6); u.uTint.value = 1 - .6 * ease(openK);
+    u.uTime.value = T; u.uBreath.value = damp(u.uBreath.value, S.playing || STILL ? 0 : 1, S.playing ? 12 : 3, dt);      // still at once when the swap takes over: the filmed frame lies exactly on him
+  }
   if (!S.playing && S.mix < .02 && swapReady && Math.abs(swap.currentTime - stillT) > .05 && !swap.seeking) park();
   if (S.playing) {
     if (!rushSoundOn && rush < 0 && !swap.paused && swap.duration - swap.currentTime <= RUSH_SOUND.lead) {
@@ -680,7 +711,10 @@ function frame() {
     placeMat.uniforms.uNear.value.copy(themeRGB("--rush-near", "5cf0ff")); placeMat.uniforms.uFar.value.copy(themeRGB("--rush-far", "3dffa0"));
     farMat.uniforms.uWash.value.copy(placeMat.uniforms.uNear.value).lerp(placeMat.uniforms.uFar.value, .5);
     for (const t of [roof, matte, farTex]) { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true; }
-    himTex.generateMipmaps = false; himTex.minFilter = THREE.LinearFilter; himTex.needsUpdate = true;   // his real pixels, not a half-size copy of them: as crisp as the place
+    // Me, sharper (his word, 2026-12-05: "let's sharpen both of those"): the cut-out is made from an upscaled copy of the swap
+    // (make_rooftop_him_hd.py) and holds twice the pixels each way. A computer window shows me smaller than that, so it is
+    // read through smaller copies of itself (mipmaps), or my edges would sparkle as the camera moves.
+    himTex.generateMipmaps = true; himTex.minFilter = THREE.LinearMipmapLinearFilter; himTex.needsUpdate = true;
     findOpenEdge(matte.image);
     placeMat.uniforms.uPlate.value = roof; placeMat.uniforms.uMatte.value = matte; placeMat.uniforms.uVideo.value = swapTex; farMat.uniforms.uPlate.value = farTex;
     const m = L.plate_to_frame; placeMat.uniforms.uP2F.value.set(m[0][0], m[0][1], m[0][2], m[1][0], m[1][1], m[1][2], 0, 0, 1);
@@ -700,5 +734,5 @@ function frame() {
     console.error(err);
   }
 })();
-window.__world = { S, V, screens, camera, swap, playSwap, openScreen, scene, RUSH, setRush, rushSound, music, MUSIC,
+window.__world = { himMat, clock: (t) => (t === undefined ? T : (T = t)), S, V, screens, camera, swap, playSwap, openScreen, scene, RUSH, setRush, rushSound, music, MUSIC,
   HOST, FADES, sound, frame, startMusic, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.open) openScreen(null); if (S.playing) playSwap(false); } };   // for checking in the console

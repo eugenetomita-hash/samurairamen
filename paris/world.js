@@ -110,22 +110,32 @@ const stepMat = new THREE.ShaderMaterial(flat({
 const step = new THREE.Mesh(sheet(64, 40, FOLD - 4, 1.14 * PH, (px, py, v) => onGround(px, py, v)), stepMat); step.frustumCulled = false; step.renderOrder = ORDER.step; scene.add(step);
 
 // the tower's lights twinkle: small points on the far picture, on its lit pixels only (found in the picture itself)
-let lights = null;
+/* And now and then it sparkles (his word, 2026-12-05, on "a little life in each place": "Let's just do number 4 as
+   well"). The real tower does it for five minutes on the hour; here every lamp flashes white, each in its own time,
+   for a few seconds soon after you arrive and then every three quarters of a minute. Twice as many points as twinkle:
+   the other half are lit only then. Not where motion is to be spared. */
+const SPARKLE = { first: 7, every: 44, lasts: 6.5 };        // seconds, on this page's own clock
+let lights = null, sparkShift = 0;
 function makeLights(img) {
   const [x0, y0, x1, y1] = TOWER, kx = img.width / PW, ky = img.height / PH;
   const c = document.createElement("canvas"); c.width = Math.round((x1 - x0) / 2); c.height = Math.round((y1 - y0) / 2);
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, x0 * kx, y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky, 0, 0, c.width, c.height);
   const d = g.getImageData(0, 0, c.width, c.height).data, lit = [];
   for (let i = 0; i < c.width * c.height; i++) if (d[i * 4] > 225 && d[i * 4 + 1] > 150 && d[i * 4 + 2] < 150) lit.push(i);
-  const N = Math.min(170, lit.length), pos = [], seed = [], v = new THREE.Vector3();
+  const N = Math.min(170, lit.length), ALL = Math.min(2 * N, lit.length), pos = [], seed = [], idle = [], v = new THREE.Vector3();
   let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  for (let n = 0; n < N; n++) { const i = lit[Math.floor(rnd() * lit.length)]; at(x0 + (i % c.width + rnd()) * 2, y0 + (Math.floor(i / c.width) + rnd()) * 2, FARZ - .05, v); pos.push(v.x, v.y, v.z); seed.push(rnd()); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("aSeed", new THREE.Float32BufferAttribute(seed, 1));
+  for (let n = 0; n < ALL; n++) { const i = lit[Math.floor(rnd() * lit.length)]; at(x0 + (i % c.width + rnd()) * 2, y0 + (Math.floor(i / c.width) + rnd()) * 2, FARZ - .05, v); pos.push(v.x, v.y, v.z); seed.push(rnd()); idle.push(n < N ? 1 : 0); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("aSeed", new THREE.Float32BufferAttribute(seed, 1)); geo.setAttribute("aIdle", new THREE.Float32BufferAttribute(idle, 1));
   lights = new THREE.Points(geo, new THREE.ShaderMaterial(flat({
-    blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uSize: { value: 5 } },
-    vertexShader: `attribute float aSeed; uniform float uTime, uSize; varying float vOn;
-      void main() { vOn = pow(max(0., sin(uTime * (1.6 + 4.2 * aSeed) + aSeed * 41.)), 18.); gl_PointSize = uSize * (.6 + .9 * vOn); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying float vOn; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(1., .95, .78) * vOn * pow(max(0., 1. - d), 1.6), 1.); }`,
+    blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uSize: { value: 5 }, uBurst: { value: 0 } },
+    vertexShader: `attribute float aSeed, aIdle; uniform float uTime, uSize, uBurst; varying float vOn, vWhite;
+      void main() {
+        float idle = aIdle * pow(max(0., sin(uTime * (1.6 + 4.2 * aSeed) + aSeed * 41.)), 18.);
+        float spark = uBurst * pow(max(0., sin(uTime * (7. + 11. * aSeed) + aSeed * 97.)), 7.);      // the sparkle: fast, every lamp in its own time
+        vOn = max(idle, spark); vWhite = step(idle, spark) * uBurst;
+        gl_PointSize = uSize * (.6 + .9 * vOn) * (1. + .7 * vWhite); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `varying float vOn, vWhite; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(vec3(1., .95, .78), vec3(1.5), vWhite) * vOn * pow(max(0., 1. - d), 1.6), 1.); }`,
   })));
   lights.frustumCulled = false; lights.renderOrder = ORDER.lights; scene.add(lights);
 }
@@ -217,17 +227,33 @@ clip.addEventListener("error", () => {
   clipReady = false; clip.src = "img/him_720.mp4"; clip.load();
   if (S.playing) clip.play().catch(() => {});
 });
+const RIM = (() => { try { const m = /[?&]rim=(\d)/.exec(location.search) || /[?&]rim=(\d)/.exec(parent.location.search); return m ? +m[1] : 0; } catch (e) { return 0; } })();      // ?rim=1 or 2, a try-out: the place's light on his edges (off unless asked for)
+/* He breathes (his word, 2026-12-05, on "a little life in each place": "Let's just do number 4 as well"). At rest his
+   card rises a few millimetres from the hips up and settles, and leans a hair from side to side; his feet stay where
+   they are. Not while his clip plays (then he moves himself), and not where motion is to be spared. */
+const HIM_VERT = `uniform float uTime, uBreath, uTall; varying vec2 vUv;
+  void main() {
+    vUv = uv; vec3 p = position;
+    p.y += uTall * uBreath * .006 * smoothstep(.5, .76, uv.y) * pow(.5 + .5 * sin(uTime * 1.43), 1.5);      // from the hips up, a breath every four seconds and a bit
+    p.x += uTall * uBreath * .004 * uv.y * uv.y * sin(uTime * .57 + 1.3);                                       // and he leans a hair, slowly
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+  }`;
 let stillT = 3.417, clipReady = false, him = null, himAlpha = null, himPts = [];
 const park = () => { try { clip.currentTime = stillT + .001; } catch (e) { /* not loaded yet */ } };
 clip.addEventListener("loadeddata", park);
 clip.addEventListener("seeked", () => { clipTex.needsUpdate = true; clipReady = true; });
 const himMat = new THREE.ShaderMaterial(flat({
-  uniforms: { uStill: { value: black }, uClip: { value: black }, uLive: { value: 0 }, uFlash: { value: 0 } }, vertexShader: VERT,
-  fragmentShader: `uniform sampler2D uStill, uClip; uniform float uLive, uFlash; varying vec2 vUv;
+  uniforms: { uStill: { value: black }, uClip: { value: black }, uLive: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uBreath: { value: 0 }, uTall: { value: 1 }, uRim: { value: RIM } }, vertexShader: HIM_VERT,
+  fragmentShader: `uniform sampler2D uStill, uClip; uniform float uLive, uFlash, uRim; varying vec2 vUv;
+    float cutAt(vec2 p, float b) { p = clamp(p, 0., 1.); return mix(texture2D(uStill, p, b).a, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + max(p.x, .006) * .5, p.y), b).g), uLive); }      // how much of him is there, read soft
     void main() {
       vec4 s = texture2D(uStill, vUv, -.5);          // -.5: the sharper of two copies a little longer
-      vec4 v = vec4(texture2D(uClip, vec2(vUv.x * .5, vUv.y), -.5).rgb, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + vUv.x * .5, vUv.y), -.5).g));
+      vec4 v = vec4(texture2D(uClip, vec2(vUv.x * .5, vUv.y), -.5).rgb, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + max(vUv.x, .006) * .5, vUv.y), -.5).g));
       vec4 c = mix(s, v, uLive);
+      if (uRim > 0.) {      // the tower and the city's lamps behind him catch his edges, most at his head and shoulders
+        float rim = smoothstep(.45, 1., 1. - cutAt(vUv + vec2(0., .009), 2.)) * (.2 + .8 * smoothstep(.3, .85, vUv.y));      // a thin line on what faces up
+        c.rgb += vec3(1., .8, .5) * rim * uRim * .26 * (.55 + .9 * dot(c.rgb, vec3(.3, .6, .1)));
+      }
       gl_FragColor = vec4(mix(c.rgb * (1. + 2.6 * uFlash) + .22 * uFlash, vec3(1., .97, .88), .5 * uFlash), c.a);      // the loop's flash burns him out for a few frames
     }`,
 }));
@@ -240,6 +266,7 @@ function makeHim(tex, L) {
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const p = j * (NX + 1) + i, q = p + 1, r = p + NX + 1, w = r + 1; idx.push(p, r, q, q, r, w); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   himMat.uniforms.uStill.value = tex;
+  g.computeBoundingBox(); himMat.uniforms.uTall.value = g.boundingBox.max.y - g.boundingBox.min.y;      // his card's height, metres: the breath is measured against it
   him = new THREE.Mesh(g, himMat); him.frustumCulled = false; him.renderOrder = ORDER.him; scene.add(him);
   const cv = document.createElement("canvas"); cv.width = tex.image.width; cv.height = tex.image.height;
   const g2 = cv.getContext("2d", { willReadFrequently: true }); g2.drawImage(tex.image, 0, 0);
@@ -553,6 +580,7 @@ function frame() {
   // --- him: the still until the clip is ready, then the clip (parked on the still's frame while he is not playing)
   S.live = clipReady ? 1 : 0;
   himMat.uniforms.uLive.value = S.live;
+  himMat.uniforms.uTime.value = T; himMat.uniforms.uBreath.value = damp(himMat.uniforms.uBreath.value, S.playing || CALM ? 0 : 1, 4, dt);
   if (!S.playing && clipReady && Math.abs(clip.currentTime - stillT) > .05 && !clip.seeking) park();
   let fl = 0;
   if (flash >= 0) {
@@ -563,7 +591,11 @@ function frame() {
   }
   himMat.uniforms.uFlash.value = fl; farMat.uniforms.uFlash.value = stepMat.uniforms.uFlash.value = fl * .55;
   coverMat.uniforms.uShow.value = damp(coverMat.uniforms.uShow.value, .96, 2.2, dt);
-  if (lights) { lights.material.uniforms.uTime.value = CALM ? 0 : T; lights.material.uniforms.uSize.value = 4.2 * renderer.getPixelRatio() * V.h / 810; }
+  if (lights) {
+    const u = (T + sparkShift - SPARKLE.first) % SPARKLE.every, on = !CALM && T + sparkShift >= SPARKLE.first && u < SPARKLE.lasts;
+    lights.material.uniforms.uBurst.value = on ? smooth(u / .5) * (1 - smooth((u - SPARKLE.lasts + 1.6) / 1.6)) : 0;      // it comes on in half a second and dies away
+    lights.material.uniforms.uTime.value = CALM ? 0 : T; lights.material.uniforms.uSize.value = 4.2 * renderer.getPixelRatio() * V.h / 810;
+  }
 
   // --- what the pointer is on
   S.hover = pick();
@@ -617,5 +649,5 @@ const beacon = () => { camera.updateMatrixWorld(); at(BEACON[0], BEACON[1], FARZ
 // and where the far picture's four corners are (top left, top right, bottom right, bottom left): the opening lays the
 // picture's lights (img/lights.jpg) over the black exactly there, so each lamp is in its place when the place lights up
 const farQuad = () => { camera.updateMatrixWorld(); return [[0, 0], [PW, 0], [PW, PH], [0, PH]].map(([px, py]) => { at(px, py, FARZ, beaconV).project(camera); return [V.x + (beaconV.x + 1) / 2 * V.w, V.y + (1 - beaconV.y) / 2 * V.h]; }); };
-window.__world = { S, V, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, farQuad, PAINT, paintPoint, strokes: () => strokes, him: () => him, himPts: () => himPts,
+window.__world = { S, V, camera, clip, play, scene, cover, layCover, COVER, music, MUSIC, beacon, farQuad, PAINT, paintPoint, strokes: () => strokes, him: () => him, himPts: () => himPts, himMat, lights: () => lights, SPARKLE, sparkle: (at = 0) => { sparkShift = SPARKLE.first + at - T; }, clock: (t) => (t === undefined ? T : (T = t)),
   HOST, FADES, sound, frame, startMusic, STATIONS, tune, station: () => STATIONS[station].key, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); } };   // for checking in the console
