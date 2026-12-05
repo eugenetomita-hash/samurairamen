@@ -206,6 +206,17 @@ const LAZY = (() => { try { return /[?&]lazyclip\b/.test(location.search) || /[?
 const clip = document.createElement("video");
 clip.src = "img/him.mp4"; clip.loop = false; clip.muted = clip.defaultMuted = true; clip.volume = 0; clip.playsInline = true; clip.preload = LAZY ? "none" : "auto";
 const clipTex = new THREE.VideoTexture(clip);
+/* Me, twice as sharp (his note, 2026-12-04: "the resolution quality, the difference between that and the background is
+   just really high"). The cut-out and the clip are made from an upscaled copy of the same clip (make_paris_him_hd.py)
+   and hold twice the pixels each way; the clip is 1768 x 2056. A computer window shows me smaller than that, so there
+   both are read through smaller copies of themselves (mipmaps, here and for the still below), or the lettering on my
+   shirt would sparkle as I move. A phone that cannot play a picture this large gets the 720p clip it had before. */
+clipTex.generateMipmaps = true; clipTex.minFilter = THREE.LinearMipmapLinearFilter;
+clip.addEventListener("error", () => {
+  if (/him_720/.test(clip.src)) return;
+  clipReady = false; clip.src = "img/him_720.mp4"; clip.load();
+  if (S.playing) clip.play().catch(() => {});
+});
 let stillT = 3.417, clipReady = false, him = null, himAlpha = null, himPts = [];
 const park = () => { try { clip.currentTime = stillT + .001; } catch (e) { /* not loaded yet */ } };
 clip.addEventListener("loadeddata", park);
@@ -214,8 +225,8 @@ const himMat = new THREE.ShaderMaterial(flat({
   uniforms: { uStill: { value: black }, uClip: { value: black }, uLive: { value: 0 }, uFlash: { value: 0 } }, vertexShader: VERT,
   fragmentShader: `uniform sampler2D uStill, uClip; uniform float uLive, uFlash; varying vec2 vUv;
     void main() {
-      vec4 s = texture2D(uStill, vUv);
-      vec4 v = vec4(texture2D(uClip, vec2(vUv.x * .5, vUv.y)).rgb, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + vUv.x * .5, vUv.y)).g));
+      vec4 s = texture2D(uStill, vUv, -.5);          // -.5: the sharper of two copies a little longer
+      vec4 v = vec4(texture2D(uClip, vec2(vUv.x * .5, vUv.y), -.5).rgb, smoothstep(.07, .93, texture2D(uClip, vec2(.5 + vUv.x * .5, vUv.y), -.5).g));
       vec4 c = mix(s, v, uLive);
       gl_FragColor = vec4(mix(c.rgb * (1. + 2.6 * uFlash) + .22 * uFlash, vec3(1., .97, .88), .5 * uFlash), c.a);      // the loop's flash burns him out for a few frames
     }`,
@@ -586,7 +597,7 @@ function frame() {
     stillT = L.still_time;
     const [farTex, stepTex, himTex] = await Promise.all([load("img/far.jpg"), load("img/floor.jpg"), load("img/him.png")]);
     for (const t of [farTex, stepTex]) { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true; }
-    himTex.generateMipmaps = false; himTex.minFilter = THREE.LinearFilter; himTex.needsUpdate = true;
+    himTex.generateMipmaps = true; himTex.minFilter = THREE.LinearMipmapLinearFilter; himTex.needsUpdate = true;
     farMat.uniforms.uMap.value = farTex; stepMat.uniforms.uMap.value = stepTex; stepMat.uniforms.uTop.value = L.floor_top;
     himMat.uniforms.uClip.value = clipTex;
     makeHim(himTex, L); makeLights(farTex.image);
