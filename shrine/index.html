@@ -31,7 +31,14 @@ body.ready .ui { opacity: 1; }
 .ui > * { transition: opacity .5s ease; }
 .right :is(button, a), .links a, .contact a, .player { pointer-events: auto; }
 .contact a { user-select: text; }
-.hint.gone { opacity: 0; }
+/* one of my edits brought up close (body.open, world.js): the page's lettering steps back and lets the click through
+   that puts the edit back; the sound button stays */
+body.open .ui > :not(.right), body.open .cta { opacity: 0; }
+body.open :is(.links a, .contact a, .player, .cta) { pointer-events: none; }
+/* my edits hang in the picture as four screens (world.js). The page says what they are, once (.cuts: the theme sets
+   it by them), and keeps the four as buttons for the keyboard and for screen readers, unseen (.edits) */
+.edits { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hint:is(.gone, .off) { opacity: 0; }      /* gone: used; off: one of my edits hangs where it stands, in a window with no room for both (world.js, hang) */
 /* on a wide window his name is lettered on the gate's posts (world.js); the page keeps it for screen readers, and
    shows it itself when the window is tall (body.tall) or the picture is a phone's band (body.band: the posts are too
    small to read there) */
@@ -59,7 +66,7 @@ body.ready .load { opacity: 0; }
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
 <body>
-<canvas id="world" aria-label="A shrine in Kyoto at night: a tall vermilion gate, the lit shrine building behind it. I stand still under the gate in a black kimono; the place moves with the pointer."></canvas>
+<canvas id="world" aria-label="A shrine in Kyoto at night: a tall vermilion gate, the lit shrine building behind it. I stand still under the gate in a black kimono; four of my edits hang in the air beside me; the place moves with the pointer."></canvas>
 
 <div class="ui">
   <div class="bar">
@@ -95,6 +102,16 @@ body.ready .load { opacity: 0; }
     <p>Click me to play the swap</p>
   </div>
   <p class="tc"><i class="rec"></i><span id="tc">00:00:00:00</span></p>
+  <!-- my edits: four screens hanging in the picture (world.js, from its EDITS table). What they are is said here, once
+       (his ask, 2026-12-10: without it they looked like random things floating in the sky; and, his words the same day,
+       these are his creative fast cuts, there to show how he edits, not professional work); world.js writes "Tap" for
+       "Click" where a finger does it. The same four are buttons here too, unseen, for the keyboard and for screen
+       readers: pressing one brings that edit up close and plays it -->
+  <section class="cuts" id="cuts">
+    <h2>My creative edits</h2>
+    <p>Fast cuts that show how I edit. <span id="tap">Click</span> one to play.</p>
+    <ul class="edits" id="edits"></ul>
+  </section>
 </div>
 
 <div class="focus" id="focus"><b></b><b></b><b></b><b></b><span></span></div>

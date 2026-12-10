@@ -8,6 +8,7 @@
 // nothing is steadied and nothing is resized: every frame sits exactly where it was filmed.
 // His name is lettered on the gate's two posts, the way the gates at this shrine carry the names of those who gave them.
 // Two of Kurojima's samurai stand on the path behind him: the only solid things here (models/, from tools/make_samurai.py in the repository).
+// Four of his edits hang in the air at his sides, each on its own screen (see "my edits"; edits/, from tools/make_edits.py in the repository).
 // Pictures and clip come from ../make_shrine.py and ../make_shrine_layers.py.
 import * as THREE from "three";
 
@@ -45,6 +46,7 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 600);
 camera.rotation.order = "YXZ";
 const ZOOM = 1.07;                      // a little tighter than the picture, so its edges never show
 let U = 1;                              // one pixel of the picture, on screen (at rest)
+let TANV = .66;                         // half of what the lens takes in, top to bottom (set by fit)
 /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok, "it doesn't have to take up the whole entire
    frame"). There the picture is not cut down to the tall screen, where I filled it, large and soft, with the lettering
    laid over me: it keeps its wide shape and lies across the middle of the page as a band, with the night's own colour
@@ -66,7 +68,7 @@ function fit() {
   renderer.setViewport(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissor(V.x, H - V.y - V.h, V.w, V.h); renderer.setScissorTest(V.band);
   renderer.setClearColor(V.band ? BAR : 0x000000);
   const a = V.w / V.h;
-  const tanV = a >= PW / PH ? (CX / F) / a : CY / F;      // make the picture cover its rectangle
+  const tanV = TANV = a >= PW / PH ? (CX / F) / a : CY / F;      // make the picture cover its rectangle
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tanV)); camera.zoom = ZOOM; camera.aspect = a; camera.updateProjectionMatrix();
   U = V.w / (2 * Math.min(CX, CY * a) / ZOOM);
   document.body.classList.toggle("band", V.band);
@@ -76,7 +78,7 @@ addEventListener("resize", fit); fit();
 const loader = new THREE.TextureLoader();
 const load = (url) => new Promise((ok, no) => loader.load(url, (t) => { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); ok(t); }, undefined, () => no(new Error(url))));
 const flat = (o) => Object.assign(o, { transparent: true, depthTest: false, depthWrite: false });
-const ORDER = { glow: 1, floor: 2, gate: 3, ink: 3.2, shade: 3.3, guard: 3.4, flies: 3.5, him: 4 };
+const ORDER = { glow: 1, floor: 2, gate: 3, ink: 3.2, shade: 3.3, guard: 3.4, flies: 3.5, screen: 3.6, him: 4, open: 10 };      // back to front: my edits' screens hang between the samurai and me, and come before everything when one is brought up close
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;       // no idle sway, no flicker, no fireflies wandering
 
 /* ------------------------------------------------------------------ the place: rigid flat pieces */
@@ -419,7 +421,9 @@ const focusLabel = ui.focus.querySelector("span");
 const S = {
   mx: 0, my: 0, sx: 0, sy: 0, px: innerWidth / 2, py: innerHeight / 2, inside: false,
   walk: 0, walkS: 0,                // scroll: 0 = where the phone stood, 1 = a step closer
-  hover: null, playing: false, live: 0, muted: false, used: false,
+  hover: null, listHover: null,     // what the pointer is on: "him", a samurai or one of my edits' screens; and the edit the keyboard is on
+  playing: false, live: 0, muted: false, used: false,
+  open: null, openK: 0,             // the edit brought up close (see "my edits"), and how far it has come
   box: { x: innerWidth / 2 - 22, y: innerHeight / 2 - 22, w: 44, h: 44 },
 };
 const used = () => { if (!S.used) { S.used = true; ui.hint.classList.add("gone"); } };
@@ -473,7 +477,7 @@ function startMusic() {
 for (const type of STARTS) addEventListener(type, startMusic, true);
 document.addEventListener("visibilitychange", () => { if (!musicOn) return; if (document.hidden) music.pause(); else if (FADES) music.play().catch(() => {}); else sound(0); });
 if (!FADES) for (const type of ["pointerdown", "touchend"]) addEventListener(type, () => { if (musicOn) sound(0); }, true);      // should the phone refuse to start a song by itself on arriving here, the next tap starts it
-function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = needle.muted = S.muted; if (!FADES && musicOn) sound(0); }
+function setSound() { ui.mute.textContent = S.muted ? "Sound on" : "Mute"; music.muted = needle.muted = S.muted; if (S.open && S.open.video) S.open.video.muted = S.muted; if (!FADES && musicOn) sound(0); }
 ui.mute.addEventListener("click", (e) => { e.stopPropagation(); S.muted = !S.muted; setSound(); if (HOST.onMute) HOST.onMute(S.muted); });
 /* The travelling page (../site) holds this world in a frame and drives it through this: asleep = another world is on
    screen (nothing is drawn here and the song stops); gain = how much of the song is heard while the next world opens;
@@ -481,7 +485,7 @@ ui.mute.addEventListener("click", (e) => { e.stopPropagation(); S.muted = !S.mut
    song itself, from its one player (see FADES above), and heard = it is playing it right now. Opened alone, the page
    ignores all of it. */
 const HOST = { embedded: window.parent !== window, entered: false, asleep: false, gain: 1, onMute: null, driven: false, hosted: false, heard: false };      // driven: the travelling page calls sound() itself every frame (a hidden frame's own clock may be slowed by the browser)
-const audible = () => !HOST.asleep && HOST.gain >= .5;      // without fades: is this world's song the one to be heard now
+const audible = () => !HOST.asleep && HOST.gain >= .5 && !S.open;      // is this world's song the one to be heard now (not under one of my edits: it has its own sound, and the arm goes back to its rest)
 function sound(dt) {
   if (HOST.hosted) return;                // the travelling page plays the song (see FADES above)
   if (!FADES) {                           // on or off (see FADES above)
@@ -493,7 +497,7 @@ function sound(dt) {
   }
   const ready = needleStep(dt, musicOn && !S.muted && audible());      // the needle first: the song waits for it, stopped where it was
   needle.volume = clamp(NEEDLE.level * HOST.gain);
-  music.volume = clamp(damp(music.volume, ready ? MUSIC.level * HOST.gain : 0, 1.6, dt));
+  music.volume = clamp(damp(music.volume, ready ? MUSIC.level * HOST.gain : 0, S.open ? 7 : 1.6, dt));      // out quickly under an edit: two songs at once is noise
   if (!musicOn || document.hidden) return;
   if (HOST.asleep || !ready) { if (music.volume < .004 && !music.paused) music.pause(); }
   else if (music.paused) music.play().catch(() => {});
@@ -514,6 +518,230 @@ function play(on) {
   else { clip.pause(); dip = -1; }
 }
 
+/* ------------------------------------------------------------------ my edits: four screens hanging in the air */
+/* His asks (2026-12-10). First: "on the last slide, I want you to add edits that I've made. Like the fast-cut ones to
+   music." They went up as a row of small slips in the top left corner, and he said: "I want it kind of in a similar
+   format to the Cyberpunk universe. Not just in the corner. I want them floating around." So they hang in the air
+   round me the way the rooftop's work videos do, two at each side, each in its own shape (they are not all upright),
+   and drift a little where they hang. The four are the ones he sent by file that day (he sent five and took Maxilla
+   Take It back out: the same format as Gods Envy).
+   Later that day: "increase the size just a little bit", "have somewhere on the page that explains that these are
+   edits, because it just looks like random [things] floating in the sky", and two of the names had to go ("Getting
+   Mogged" and "Into Manlets": not words for a page an employer reads). So each is about a tenth larger; the page says
+   what they are, once (its .cuts block: "My edits", over the two on the left, or under my name in a tall window; the
+   screens keep clear of it, hang); and those two are shown here as Side by Side and Stand Tall. The edits themselves
+   are his finished files, unchanged, under their old names in Videos/Finished Videos.
+   Pointing at one runs it silently where it hangs; pressing it brings it up close and plays it from its start, going
+   round, with its own sound: the lanterns go out while it plays (frame, below) and this world's song stops, the record
+   player's arm going back to its rest. Closing it (a click anywhere, or Escape) brings the needle down again.
+   S.open is the edit brought up close; the travelling page reads it too: the wheel does not travel under it, and where
+   that page plays the songs itself it stops this world's.
+   tools/make_edits.py makes the copies in edits/: the clip, its sound brought down to the page's level in the file
+   itself, and a cover. To change the edits: this table and the one in that file (same keys, same order), run it,
+   then build.
+   Where each hangs is measured on the picture as the phone saw it (plate pixels): its middle (px, py), its width (w),
+   z metres away, turned toward me (yaw) and leaning back (tilt).
+   - far: a window with room at my sides. Each has a place among the page's own blocks (slot), and hang measures those
+     blocks, so nothing lies over the lettering whatever the window's shape: tl under "My edits"; bl under that one,
+     over "How I grew it" and to the right of the side note; tr beside the record player, between it and the gate's
+     post (or, without room there, under the player); br under the player, over the ask. px, py and w are for a window
+     that shows the picture's whole width: as it narrows they draw in toward the middle.
+     (Until that evening they hung two and two by px and py alone, and in a browser's real window, which is wider and
+     lower than 16:9, the two on the right lay over the record player's name and over the ask.)
+   - near: a phone held upright, and any window too narrow for that, which shows little more than me. There they hang
+     small round my head: two over it, across the gate's beam, and one at each side of it. x is counted from the
+     picture's middle in halves of the shown width, w in those halves too; top: it hangs just under "My edits" (or the
+     page's top line), wherever that falls on the picture. */
+const EDITS = [
+  { key: "stand-tall", title: "Stand Tall", ratio: 4 / 3, far: { slot: "br", px: 2349, py: 700, w: 304, z: 2.1, yaw: -.42, tilt: .02 }, near: { x: .56, top: true, w: .68, z: 1.9, yaw: -.16, tilt: .05 } },
+  { key: "flat-maxilla", title: "Flat Maxilla Geniuses", ratio: 16 / 9, far: { slot: "tl", px: 544, py: 400, w: 380, z: 1.7, yaw: .38, tilt: .06 }, near: { x: -.5, top: true, w: .86, z: 1.7, yaw: .14, tilt: .05 } },
+  { key: "side-by-side", title: "Side by Side", ratio: 9 / 16, far: { slot: "bl", px: 479, py: 760, w: 238, z: 1.9, yaw: .44, tilt: .04 }, near: { x: -.74, py: 470, w: .42, z: 1.7, yaw: .3 } },
+  { key: "gods-envy", title: "Gods Envy", ratio: 1, far: { slot: "tr", px: 2031, py: 325, w: 238, z: 1.55, yaw: -.3, tilt: .02 }, near: { x: .62, py: 490, w: .37, z: 1.8, yaw: -.3 } },
+];
+const HANG = { near: 900, edgeL: 40, edgeR: .09, guardL: 650, guardR: 600, give: 135, beamL: 575, postR: 505, slack: 20, cap: 400, under: 58, clear: 12, row: 44, beside: 14 };
+// HANG, plate px unless said: a window showing less than `near` to each side of the picture's middle hangs them "near".
+// far: each stays inside the window's edge by edgeL on the left and, on the right, by edgeR of the shown half (the clock
+// stands at that edge). From the picture's middle, the two lower ones come no nearer than the samurai (guardL, guardR,
+// less `give` as the window narrows to nothing: there is not room for both), the one at the top left no nearer than the
+// end of the gate's beam (beamL), the one at the top right no nearer than the outside of its right post, where my name
+// is lettered (postR); slack: a place this much too narrow still takes its screen. How much room a screen takes up,
+// turned as it hangs, is worked out from the camera (reach). near: sizes stop growing once `cap` shows to each side;
+// under: the page's top line (my name, the sound button) ends this many CSS px down, should "My edits" not be there
+// to measure. Both: clear: they keep this many CSS px off the page's blocks above and under them; row: and this far
+// off each other, one over the other; beside: this many CSS px off a block at their side (the record player, the side
+// note: move, scroll, click me)
+const DRIFT = { side: 12, up: 15, turn: .035, roll: .014 };      // how far each drifts where it hangs: plate px to the side and up and down, radians turning and tipping
+const FILL = { h: .74, w: .8, narrow: .92 };      // brought up close: this much of the window's height, or of its width (of a narrow window's width)
+const TAP = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";      // what a visitor does to close one: a finger taps
+// How their frames are drawn belongs to the theme: the --frame-* values of theme.css (sizes there are parts of a
+// screen's shorter side, so a small screen and a large one are framed alike).
+const themed = getComputedStyle(document.documentElement);
+const themeNum = (name, or) => { const v = parseFloat(themed.getPropertyValue(name)); return Number.isFinite(v) ? v : or; };
+const themeRGB = (name, or) => { const m = /^#([0-9a-f]{6})$/i.exec(themed.getPropertyValue(name).trim()), n = parseInt(m ? m[1] : or, 16); return new THREE.Vector3((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
+const FRAME = { line: themeRGB("--frame-line", "fff3dc"), live: themeRGB("--frame-live", "ff6b2e"), round: themeNum("--frame-round", .014), rim: themeNum("--frame-rim", .006), glow: themeNum("--frame-glow", .024) };
+const screenShader = {
+  vertexShader: VERT,
+  fragmentShader: `uniform sampler2D uMap; uniform vec2 uSize; uniform float uDim, uLift, uShow, uPad, uRound, uRim, uGlow; uniform vec3 uLine, uLive; varying vec2 vUv;
+    void main() {
+      vec2 p = (vUv - .5) * (uSize + 2. * uPad), hs = uSize * .5;                 // metres from the middle of the picture
+      vec2 q = abs(p) - (hs - uRound); float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - uRound;   // the picture's box, < 0 inside
+      float aa = fwidth(d) * 1.2, inside = 1. - smoothstep(-aa, aa, d);
+      vec3 c = texture2D(uMap, clamp(p / uSize + .5, 0., 1.)).rgb * (1. + .08 * uLift);
+      vec3 line = mix(uLine, uLive, uLift);
+      float rim = max(uRim, aa * 1.3);                                           // the paper edge, just inside; never thinner than it can be drawn
+      c = mix(c, line, smoothstep(-rim - aa, -rim + aa, d) * (.6 + .4 * uLift));
+      float a = max(inside, (1. - inside) * (.38 + .14 * uLift) * exp(-max(d, 0.) / max(uGlow, 1e-5)));   // and a little of its light round it, as a paper lantern has
+      c = mix(line, c, inside);
+      if (a * uShow < .004) discard;
+      gl_FragColor = vec4(c * (1. - uDim), a * uShow);
+    }`,
+};
+const screens = EDITS.map((e, i) => {
+  const mat = new THREE.ShaderMaterial(flat({ ...screenShader, uniforms: { uMap: { value: black }, uSize: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 }, uLift: { value: 0 }, uShow: { value: 0 },
+    uPad: { value: 0 }, uRound: { value: 0 }, uRim: { value: 0 }, uGlow: { value: 0 }, uLine: { value: FRAME.line }, uLive: { value: FRAME.live } } }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); mesh.frustumCulled = false; mesh.renderOrder = ORDER.screen; mesh.visible = false; scene.add(mesh);      // shown once its cover has come (start, below)
+  return { ...e, i, w: 1, h: 1, pad: 0, z: 1, yaw: 0, tilt: 0, mesh, mat, home: new THREE.Vector3(), k: 0, lift: 0, show: 0, poster: null, video: null, vtex: null };
+});
+const rest = new THREE.PerspectiveCamera(), _rh = new THREE.Vector3(), _rc = new THREE.Vector3(), _rq = new THREE.Quaternion(), _re = new THREE.Euler();
+function reach(q, half, shown) {      // how far a screen hung at q reaches from its middle on the picture, with its drift: left, right, up, down (plate px), as the camera at rest sees it
+  const w = q.wpx * q.o.z / F, h = w / q.s.ratio; let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+  at(q.px, q.py, q.o.z, _rh); _rq.setFromEuler(_re.set(q.o.tilt || 0, q.o.yaw, 0));
+  for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    _rc.set(i * w / 2, j * h / 2, 0).applyQuaternion(_rq).add(_rh).project(rest);
+    const x = CX + _rc.x * half, y = CY - _rc.y * shown / 2; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y);
+  }
+  q.el = q.px - l + DRIFT.side; q.er = r - q.px + DRIFT.side; q.eu = q.py - t + DRIFT.up; q.ed = b - q.py + DRIFT.up;
+}
+const cuts = document.getElementById("cuts");      // the page's "My edits": the screens keep clear of it,
+const PAGE = { grew: document.querySelector(".about"), ask: document.querySelector(".contact"), deck: document.getElementById("player") };      // and of these: how I grew it, the ask, the record player
+document.getElementById("tap").textContent = TAP;
+function hang() {
+  const half = Math.min(CX, CY * camera.aspect) / ZOOM, full = CX / ZOOM;      // what the window shows of the picture to each side of its middle, and the most it can (plate px)
+  const near = half < HANG.near, shown = 2 * Math.min(CY, CX / camera.aspect) / ZOOM;      // and from top to bottom
+  const css = innerHeight / shown, x0 = CX - half, y0 = CY - shown / 2;      // CSS px to a plate px; the window's left and top edges, on the picture
+  const on = (el) => { const r = el.getBoundingClientRect(); return r.width ? { l: x0 + r.left / css, r: x0 + r.right / css, t: y0 + r.top / css, b: y0 + r.bottom / css } : null; };      // a block of the page, where it lies on the picture (null: not shown)
+  const said = on(cuts), note = on(ui.hint), clear = HANG.clear / css, beside = HANG.beside / css;
+  const line = said ? said.b + clear : y0 + HANG.under / css;      // where "My edits" ends
+  const level = (q) => note && q.py + q.bh > note.t && q.py - q.bh < note.b;      // is it level with the side note
+  const put = new Map(); let off = false;      // where each goes: its middle (px, py), its width (wpx), half its height with its drift (bh); off: the side note has no room
+  if (near) {
+    const deck = wide ? on(PAGE.deck) : null, clock = on(ui.tc.parentNode), grew = on(PAGE.grew), ask = on(PAGE.ask);
+    const floor = Math.min(grew ? grew.t : Infinity, ask ? ask.t : Infinity) - clear - DRIFT.up;      // the page's lettering under them begins here
+    const head = line + DRIFT.up;      // the two over my head begin here: clear of the lettering even as they drift up
+    let row = head;
+    for (const s of screens) if (s.near.top) row = Math.max(row, head + s.near.w * Math.min(half, HANG.cap) / s.ratio);      // where the two over my head end
+    for (const s of screens) {
+      const o = s.near, q = { wpx: o.w * Math.min(half, HANG.cap), px: CX + o.x * half };
+      if (o.top) q.py = head + q.wpx / s.ratio / 2;
+      else {      // at my side: under those two, and no lower than the lettering lets it (on a short phone it is a little smaller for that)
+        const top = Math.max(o.py - q.wpx / s.ratio / 2, row + HANG.row);
+        q.wpx = Math.max(.6 * q.wpx, Math.min(q.wpx, (floor - top) * s.ratio)); q.py = top + q.wpx / s.ratio / 2;
+      }
+      q.bh = q.wpx / s.ratio / 2 + DRIFT.up;
+      if (deck && o.top && o.x > 0) q.px = Math.min(q.px, deck.l - beside - q.wpx * .52);
+      if (clock && q.px > CX && q.py + q.bh > clock.t && q.py - q.bh < clock.b) q.px = Math.min(q.px, clock.l - beside / 2 - q.wpx * .52 - DRIFT.side / 2);      // level with the clock: to the left of it
+      if (q.px < CX && level(q)) off = true;      // one hangs where the side note stands: the note gives way
+      put.set(s, q);
+    }
+  } else {
+    const kx = half / full, ky = Math.min(1, shown / (2 * CY / ZOOM)), kw = Math.max(.7, Math.min(kx, ky));      // a window less wide than the picture, or (a very wide one) less tall
+    const give = HANG.give * (1 - kx), gap = HANG.row - DRIFT.up, Q = {};
+    const inner = { tl: HANG.beamL, bl: HANG.guardL - give, tr: HANG.postR, br: HANG.guardR - give };      // what stands between each and the picture's middle
+    for (const s of screens) {      // as the table has them, drawn in (nx, ny)
+      const o = s.far, q = { s, o, wpx: o.w * kw, side: Math.sign(o.px - CX) };
+      q.px = q.nx = CX + q.side * Math.abs(o.px - CX) * kx; q.py = q.ny = CY + (o.py - CY) * ky;
+      Q[o.slot] = q; put.set(s, q);
+    }
+    const { tl, bl, tr, br } = Q, grew = on(PAGE.grew), ask = on(PAGE.ask), deck = on(PAGE.deck), bar = on(ui.mute);
+    rest.copy(camera); rest.position.copy(HOME); rest.rotation.set(PITCH, 0, 0); rest.updateMatrixWorld();
+    for (let pass = 0; pass < 2; pass++) {      // twice: how far a screen reaches depends a little on where it hangs
+      for (const slot in Q) {
+        const q = Q[slot]; reach(q, half, shown);
+        // sideways: inside the window's edge, and off whatever stands toward the middle (the window's edge wins)
+        q.min = q.side < 0 ? x0 + HANG.edgeL + q.el : CX + inner[slot] + q.el;
+        q.max = q.side < 0 ? CX - inner[slot] - q.er : CX + half - HANG.edgeR * half - q.er;
+        q.px = q.side < 0 ? Math.max(q.min, Math.min(q.nx, q.max)) : Math.min(q.max, Math.max(q.nx, q.min));
+        q.py = q.ny;
+      }
+      // the left: one under "My edits", the other under that and over "How I grew it". One level with the side note
+      // hangs to the right of it, if that keeps it off the samurai; if not the note gives way, and it hangs at the edge
+      tl.py = line + tl.eu;
+      bl.py = Math.max(bl.ny, tl.py + tl.ed + gap + bl.eu); if (grew) bl.py = Math.min(bl.py, grew.t - clear - bl.ed);
+      off = false;
+      for (const q of [tl, bl]) if (note && q.py + q.ed > note.t && q.py - q.eu < note.b) {
+        const need = note.r + beside + q.el;
+        if (need <= q.max + HANG.slack) q.px = Math.max(q.px, need); else { off = true; q.px = q.min; }
+      }
+      // the right: one beside the record player, between it and the gate's post, or (no room there) under the player;
+      // the other under the player, or under the first where the two would overlap, and over the ask
+      if (bar) tr.py = Math.max(tr.ny, bar.b + clear + tr.eu);
+      if (deck) br.py = Math.max(br.ny, deck.b + clear + br.eu);
+      const hi = deck ? deck.l - beside - tr.er : Infinity;
+      if (tr.min <= hi + HANG.slack) {
+        tr.px = tr.min <= hi ? Math.min(Math.max(tr.nx, tr.min), hi) : (tr.min + hi) / 2;
+        if (tr.px + tr.er > br.px - br.el) br.py = Math.max(br.py, tr.py + tr.ed + gap + br.eu);
+      } else { tr.px = br.px; tr.py = deck.b + clear + tr.eu; br.py = Math.max(br.py, tr.py + tr.ed + gap + br.eu); }
+      if (ask) br.py = Math.min(br.py, ask.t - clear - br.ed);
+    }
+  }
+  ui.hint.classList.toggle("off", off);
+  for (const s of screens) {
+    const o = near ? s.near : s.far, q = put.get(s);
+    s.z = o.z; s.yaw = o.yaw; s.tilt = o.tilt || 0;
+    s.w = q.wpx * s.z / F; s.h = s.w / s.ratio;
+    const short = Math.min(s.w, s.h), u = s.mat.uniforms;
+    s.pad = FRAME.glow * short * 4;                // room round the picture for its light
+    u.uSize.value.set(s.w, s.h); u.uPad.value = s.pad; u.uRound.value = FRAME.round * short; u.uRim.value = FRAME.rim * short; u.uGlow.value = FRAME.glow * short;
+    s.mesh.scale.set(s.w + 2 * s.pad, s.h + 2 * s.pad, 1);
+    at(q.px, q.py, s.z, s.home);
+  }
+}
+addEventListener("resize", hang); document.fonts.ready.then(hang); hang();
+function videoOf(s) {              // asked for only when it is pointed at or pressed: until then nothing of an edit is fetched but its cover
+  if (!s.video) {
+    const v = s.video = document.createElement("video");
+    v.src = `edits/${s.key}.mp4`; v.loop = true; v.muted = true; v.playsInline = true; v.preload = "auto";
+    s.vtex = new THREE.VideoTexture(v);
+  }
+  return s.video;
+}
+function openEdit(s) {
+  const was = S.open;
+  if (was && was !== s && was.video) { was.video.pause(); was.video.muted = true; }
+  S.open = s || null; document.body.classList.toggle("open", !!s);
+  if (s) {
+    used(); if (S.playing) play(false);      // my swap stops for it
+    const v = videoOf(s);
+    if (v.currentTime > .05) { try { v.currentTime = 0; } catch (err) { /* not loaded yet */ } }
+    v.muted = S.muted;
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });      // should the browser refuse it with sound, it plays silent
+  }
+  if (!FADES && musicOn) sound(0);      // where the song cannot be faded it stops, or starts again, at once
+}
+document.addEventListener("visibilitychange", () => { const v = S.open && S.open.video; if (!v) return; if (document.hidden) v.pause(); else v.play().catch(() => {}); });
+// the same four as buttons, unseen, for the keyboard and for screen readers (the page's .edits list): the keyboard on
+// one is the pointer on its screen, and pressing it brings it up close, or puts it back
+const editList = document.getElementById("edits");
+for (const s of screens) {
+  const li = document.createElement("li"), b = document.createElement("button");
+  b.type = "button"; b.textContent = `Play my edit: ${s.title}`;
+  b.addEventListener("focus", () => { S.listHover = s; }); b.addEventListener("blur", () => { if (S.listHover === s) S.listHover = null; });
+  b.addEventListener("click", (ev) => { ev.stopPropagation(); openEdit(S.open === s ? null : s); });
+  li.append(b); editList.append(li);
+}
+const _corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(() => new THREE.Vector3());
+function screenPts(s) {            // the picture's four corners, where they are now
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], n) => _corner[n].set(a * s.w / 2 / s.mesh.scale.x, b * s.h / 2 / s.mesh.scale.y, 0).applyMatrix4(s.mesh.matrixWorld));
+  return _corner;
+}
+function overScreen() {            // the screen the pointer is on, if any (the ray is laid by pick)
+  for (const hit of ray.intersectObjects(screens.filter((s) => s.show > .5).map((s) => s.mesh))) {
+    const s = screens.find((x) => x.mesh === hit.object);
+    if (Math.abs(hit.uv.x - .5) * (s.w + 2 * s.pad) <= s.w / 2 && Math.abs(hit.uv.y - .5) * (s.h + 2 * s.pad) <= s.h / 2) return s;      // on its picture, not on the light round it
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ pointer */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function overGuard() {                 // the samurai whose box the pointer is in, if any
@@ -525,7 +753,7 @@ function overGuard() {                 // the samurai whose box the pointer is i
   }
   return null;
 }
-function pick() {                      // "him" (me), one of the guards, or nothing
+function pick() {                      // "him" (me), one of my edits' screens, one of the guards, or nothing
   if (!S.inside || !him) return null;
   ndc.set((S.px - V.x) / V.w * 2 - 1, -((S.py - V.y) / V.h * 2 - 1)); ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObject(him)[0];
@@ -535,19 +763,22 @@ function pick() {                      // "him" (me), one of the guards, or noth
   }
   // while my clip plays the still's outline no longer fits and anywhere on my card counts as me; the card is wider
   // than I am and reaches over the samurai, so they are asked first
-  return overGuard() || (hit && hit.uv && S.playing ? "him" : null);
+  return overScreen() || overGuard() || (hit && hit.uv && S.playing ? "him" : null);
 }
 canvas.addEventListener("pointermove", (e) => { S.px = e.clientX; S.py = e.clientY; S.inside = true; S.mx = clamp((e.clientX - V.x) / V.w * 2 - 1, -1, 1); S.my = clamp((e.clientY - V.y) / V.h * 2 - 1, -1, 1); });
 canvas.addEventListener("pointerleave", () => { S.inside = false; });
 canvas.addEventListener("click", (e) => {
+  if (S.open) return openEdit(null);      // an edit is up close: a click anywhere puts it back
   S.px = e.clientX; S.py = e.clientY; S.inside = true;      // a tap gives no pointer move first: pick where the click itself landed
   const on = pick();
+  if (on && on.mesh) return openEdit(on);      // one of my edits
   if (on && on !== "him") return setDance(on, !on.dancing);      // a samurai: he dances, or stops; my clip goes on as it was
   if (S.playing) return play(false);
   if (on === "him") play(true);
 });
-addEventListener("wheel", (e) => { if (HOST.embedded) return; S.walk = clamp(S.walk + e.deltaY * .0011); used(); }, { passive: true });      // in the travelling page the wheel travels
+addEventListener("wheel", (e) => { if (S.open || HOST.embedded) return; S.walk = clamp(S.walk + e.deltaY * .0011); used(); }, { passive: true });      // in the travelling page the wheel travels
 addEventListener("keydown", (e) => {
+  if (S.open) { if (e.key === "Escape") openEdit(null); return; }      // an edit is up close: the keys leave my swap alone
   if (e.key === "Escape" && S.playing) play(false);
   else if ((e.key === " " || e.key === "Enter") && !(e.target instanceof HTMLElement && e.target.closest("button, a"))) { e.preventDefault(); play(!S.playing); }
 });
@@ -586,7 +817,7 @@ function fitPlayer() {
 addEventListener("resize", fitPlayer); document.fonts.ready.then(fitPlayer); fitPlayer();
 
 /* ------------------------------------------------------------------ every frame */
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _fwd = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, "YXZ");
 function boxOf(points, pad = 0) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of points) { _p.copy(p).project(camera); const x = V.x + (_p.x + 1) / 2 * V.w, y = V.y + (1 - _p.y) / 2 * V.h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -608,7 +839,8 @@ function frame() {
   S.sx = damp(S.sx, S.mx, 3.2, dt); S.sy = damp(S.sy, S.my, 3.2, dt); S.walkS = damp(S.walkS, S.walk, 3, dt);
   const w = ease(S.walkS);
   const sway = CALM ? 0 : 1;
-  const ox = S.sx * SLIDE + Math.sin(T * .41) * .01 * sway, oy = -S.sy * RISE + Math.sin(T * .33 + 1) * .004 * sway + w * .01;
+  const still = 1 - .6 * ease(S.openK);      // it holds nearly still under an edit brought up close
+  const ox = (S.sx * SLIDE + Math.sin(T * .41) * .01 * sway) * still, oy = (-S.sy * RISE + Math.sin(T * .33 + 1) * .004 * sway) * still + w * .01;
   camera.position.set(ox, CAM_H + oy, -w * WALK);
   camera.rotation.set(PITCH - oy / AIM + w * .008, ox / AIM, 0);
   camera.updateMatrixWorld();
@@ -618,6 +850,35 @@ function frame() {
   himMat.uniforms.uLive.value = S.live;
   himMat.uniforms.uTime.value = T; himMat.uniforms.uBreath.value = damp(himMat.uniforms.uBreath.value, S.playing || CALM ? 0 : 1, 4, dt);
   if (!S.playing && clipReady && Math.abs(clip.currentTime - stillT) > .03 && !clip.seeking) park();
+
+  // --- what the pointer is on
+  S.hover = pick();
+
+  // --- my edits: each drifts where it hangs; the one pressed comes up close, square to the camera, and fills most of the window
+  const over = S.open ? null : (S.listHover || (S.hover && S.hover.mesh ? S.hover : null));
+  camera.getWorldDirection(_fwd);
+  S.openK = 0;
+  for (const s of screens) {
+    const isOpen = S.open === s, isOver = over === s, u = s.mat.uniforms;
+    s.k = damp(s.k, isOpen ? 1 : 0, 6, dt); if (!isOpen && s.k < .001) s.k = 0;
+    s.lift = damp(s.lift, isOver || isOpen ? 1 : 0, 8, dt);
+    if (s.poster && s.show < 1) s.show = Math.min(1, s.show + dt / .9);      // it comes out of the dark once its cover has loaded
+    S.openK = Math.max(S.openK, s.k);
+    const k = ease(s.k), f = CALM ? 0 : 1 - k, a = T + s.i * 2.3, m = s.z / F;
+    _a.copy(s.home); _a.x += Math.sin(a * .23) * DRIFT.side * m * f; _a.y += Math.sin(a * .61 + s.i) * DRIFT.up * m * f;
+    const dist = Math.max(s.h / (FILL.h * 2 * TANV / ZOOM), s.w / ((innerWidth <= 760 ? FILL.narrow : FILL.w) * 2 * TANV * camera.aspect / ZOOM));
+    _b.copy(camera.position).addScaledVector(_fwd, dist);
+    s.mesh.position.copy(_a).lerp(_b, k);
+    _q.setFromEuler(_e.set(s.tilt, s.yaw + Math.sin(a * .37) * DRIFT.turn * f - S.sx * .03, Math.sin(a * .29 + 2) * DRIFT.roll * f));
+    s.mesh.quaternion.copy(_q).slerp(camera.quaternion, k);
+    s.mesh.renderOrder = s.k > .02 ? ORDER.open : ORDER.screen;
+    u.uLift.value = s.lift; u.uShow.value = s.show;
+    u.uDim.value = damp(u.uDim.value, S.open && !isOpen ? .72 : 0, 6, dt);      // the others step back
+    // its clip runs while it is pointed at or up close; otherwise it shows its cover
+    if (isOver || isOpen) { const v = videoOf(s); if (v.paused && !isOpen && !document.hidden) v.play().catch(() => {}); if (v.readyState >= 2 && v.currentTime > .05) u.uMap.value = s.vtex; }
+    else if (s.video && s.k < .05) { if (!s.video.paused) s.video.pause(); u.uMap.value = s.poster || black; }
+    s.mesh.updateMatrixWorld();
+  }
 
   // --- the loop's dark moment
   let dm = 0, relit = 0;
@@ -629,6 +890,7 @@ function frame() {
     relit = back > 0 ? Math.exp(-back / .16) : 0;
     if (back > DIP.rise * 2) { dip = -1; dm = 0; relit = 0; }
   }
+  dm = Math.max(dm, ease(S.openK) * .88);      // one of my edits is up close: the lanterns stay out under it (the fireflies stay lit)
   dim.value = dm;
   if (glow) { glow.material.uniforms.uTime.value = CALM ? 0 : T; glow.material.uniforms.uScale.value = U * renderer.getPixelRatio(); glow.material.uniforms.uPow.value = (1 - dm) * (1 + 1.3 * relit); }
   if (flies) { flies.material.uniforms.uTime.value = CALM ? 2 : T; flies.material.uniforms.uSize.value = .09 * F * U * renderer.getPixelRatio(); }      // each one's soft light, 9 cm across where it is
@@ -649,12 +911,11 @@ function frame() {
   spin = damp(spin, heard ? RPM * 6 : 0, heard ? 3 : 1.3, dt);      // degrees a second
   if (spin > .05) { turned = (turned + spin * dt) % 360; platter.style.rotate = record.style.rotate = `${turned.toFixed(1)}deg`; }
 
-  // --- what the pointer is on
-  S.hover = pick();
-
-  // --- the focus box: small at the pointer, opening round him
+  // --- the focus box: small at the pointer, opening round him, a samurai or one of my edits
   let target = { x: S.px - 22, y: S.py - 22, w: 44, h: 44 }, text = "", rate = 26;
-  if (S.hover && S.hover !== "him") { target = boxOf(guardPts(S.hover), 16); text = S.hover.dancing ? "Stop" : "Dance"; rate = S.hover.dancing ? 13 : 11; }      // a samurai: the box keeps up with him while he dances
+  if (S.open) { target = boxOf(screenPts(S.open), 14); text = innerWidth <= 760 ? `${S.open.title}\n${TAP} to close` : `${S.open.title}. ${TAP} to close`; rate = 9; }
+  else if (over) { target = boxOf(screenPts(over), 10); text = over.title; rate = 11; }
+  else if (S.hover && S.hover !== "him") { target = boxOf(guardPts(S.hover), 16); text = S.hover.dancing ? "Stop" : "Dance"; rate = S.hover.dancing ? 13 : 11; }      // a samurai: the box keeps up with him while he dances
   else if (S.playing) { target = boxOf(himPts, 22); text = "Stop"; rate = 9; }
   else if (S.hover === "him") { target = boxOf(himPts, 14); text = "Play"; rate = 11; }
   const b = S.box; for (const key of ["x", "y", "w", "h"]) b[key] = damp(b[key], target[key], rate, dt);
@@ -663,10 +924,10 @@ function frame() {
   ui.focus.classList.toggle("lock", !!text);
   const tight = b.y - V.y < Math.max(V.h * .12, 34), roomUnder = b.y + b.h < V.y + V.h - 64;      // measured on the picture, so in a phone's band the label stays on it too
   ui.focus.classList.toggle("under", tight && roomUnder); ui.focus.classList.toggle("in", tight && !roomUnder);
-  ui.focus.style.visibility = S.inside || S.playing ? "visible" : "hidden";
-  document.body.classList.toggle("aim", !!S.hover || S.playing);
+  ui.focus.style.visibility = S.inside || S.playing || S.open || S.listHover ? "visible" : "hidden";
+  document.body.classList.toggle("aim", !!S.hover || S.playing || !!S.open);
   document.body.classList.toggle("playing", S.playing);
-  ui.tc.textContent = tcText(S.playing ? clip.currentTime : T);
+  ui.tc.textContent = tcText(S.open && S.open.video ? S.open.video.currentTime : S.playing ? clip.currentTime : T);
 
   if (V.band) { renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true); }      // the bars above and under the band, every frame (the browser does not keep them)
   renderer.render(scene, camera);
@@ -684,16 +945,18 @@ function frame() {
     farMat.uniforms.uMap.value = farTex; floorMat.uniforms.uMap.value = farTex; floorMat.uniforms.uGround.value = groundTex;
     makeGate(gateTex, L); makeGlow(L); if (!CALM) { makeFlies(); makeLeaves(); } makeHim(himTex, L);
     await document.fonts.load(FACE(100), "SAMURAI° RAMEN").catch(() => {});      // the posts are lettered with the page's own display face
-    makeInk(L); layOut();
+    makeInk(L); layOut(); hang();
     if (!clipReady && !LAZY) clip.load();      // asked for outright, as Paris does: an iPhone may not begin loading a clip it was only given the address of. Not once the card shows it: loading again would empty it for a moment
     setSound(); startMusic();
     document.body.classList.add("ready");
     requestAnimationFrame(frame);
     wantGuards();
+    for (const s of screens) load(`edits/${s.key}.jpg`).then((t) => { s.poster = t; if (s.mat.uniforms.uMap.value === black) s.mat.uniforms.uMap.value = t; s.mesh.visible = true; }).catch(() => {});      // my edits' covers: the place stands without them, and a screen whose cover does not come stays away
   } catch (err) {
     ui.load.classList.add("failed"); ui.load.textContent = `The shrine did not load (${err.message}). Open this page through the local preview, not as a file.`;
     console.error(err);
   }
 })();
 window.__world = { S, V, camera, clip, play, scene, music, dim, inks, INK, guards, lamps, GUARDS, LIGHT, him: () => him, himPts: () => himPts, himMat, leaves: () => leaves, clock: (t) => (t === undefined ? T : (T = t)), gate: () => gate, dip: () => { dip = 0; dipCut = false; },
-  HOST, FADES, sound, frame, startMusic, needle, NEEDLE, needleAt: () => drop, setDance, guardPts, boxOf, pick, mute: (m) => { S.muted = m; setSound(); }, leave: () => { if (S.playing) play(false); for (const g of guards) setDance(g, false); } };   // for checking in the console
+  HOST, FADES, sound, frame, startMusic, needle, NEEDLE, needleAt: () => drop, setDance, guardPts, boxOf, pick, mute: (m) => { S.muted = m; setSound(); }, EDITS, screens, openEdit, hang, screenPts,
+  leave: () => { if (S.open) openEdit(null); if (S.playing) play(false); for (const g of guards) setDance(g, false); } };   // for checking in the console

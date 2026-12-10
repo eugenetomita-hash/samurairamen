@@ -15,6 +15,15 @@ html[data-world="shrine"] {
   --edge: 0 0 2px rgba(var(--night), .95), 0 1px 12px rgba(var(--night), .8);
   --display: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Songti SC", serif;
 
+  /* the screens my edits hang on (world.js draws them in the picture and reads these): a lantern-paper edge that turns
+     the gate's vermilion when one is pointed at or brought up close, and a little of its light round it. The three
+     sizes are parts of a screen's shorter side */
+  --frame-line: #fff3dc;
+  --frame-live: #ff6b2e;
+  --frame-round: .014;                 /* how round its corners are */
+  --frame-rim: .006;                   /* the edge's width */
+  --frame-glow: .024;                  /* how far its light reaches */
+
   /* the pointer: a record, turning while this world's song plays (the disc further down, moved and turned by world.js).
      Until a mouse has moved, and wherever the record cannot be drawn, it is a small gate: paper white, vermilion over him */
   --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='%23050a1c' stroke='%23050a1c' stroke-width='2.4' stroke-linejoin='round' opacity='.85'%3E%3Cpath d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/g%3E%3Cpath fill='%23fff3dc' d='M7 9h2.8v15.5H7zM18.2 9H21v15.5h-2.8zM4.6 13.4h18.8v2.5H4.6zM2 4.6c6 2.5 18 2.5 24 0v3.8c-6 2.4-18 2.4-24 0z'/%3E%3C/svg%3E") 14 14, default;
@@ -33,6 +42,8 @@ html[data-world="shrine"] {
       radial-gradient(ellipse 50vw 40vh at 0 100%, rgba(var(--night), .86), rgba(var(--night), .5) 45%, rgba(var(--night), 0) 100%),
       radial-gradient(ellipse 46vw 38vh at 100% 100%, rgba(var(--night), .86), rgba(var(--night), .5) 45%, rgba(var(--night), 0) 100%); }
   & .ui > * { position: absolute; }
+  & .ui::before { transition: opacity .5s ease; }
+  & body.open .ui::before { opacity: 0; }      /* one of my edits brought up close: the shade would lie over it */
 
   /* ---------------------------------------------------------------- the top: the pages on the left, the two buttons on the right */
   & .bar { left: var(--m); top: 1.75vw; display: flex; align-items: baseline; gap: 2.4vw; }
@@ -45,6 +56,14 @@ html[data-world="shrine"] {
   & .right button:hover { color: var(--shu); }
   & .cta { padding: .66em 1.3em .7em; border: 1px solid currentColor; box-shadow: 0 0 12px rgba(var(--night), .5), inset 0 0 12px rgba(var(--night), .35); transition: color .2s, border-color .2s; }
   & .cta:hover { color: var(--shu); }
+
+  /* ---------------------------------------------------------------- my edits: what the screens hanging round me are */
+  /* His ask (2026-12-10): "have somewhere on the page that explains that these are edits". Lettered as the page's
+     other headings are, under the pages' names: over the two screens that hang on the left, which keep clear of it
+     (world.js measures this block). In a tall window it is one line under my name, over the screens round my head. */
+  & .cuts { left: var(--m); top: 4.6vw; }
+  & .cuts h2 { font-family: var(--display); font-weight: 700; font-size: 1.5em; letter-spacing: .02em; }
+  & .cuts p { margin-top: .6em; font-weight: 400; }
 
   /* ---------------------------------------------------------------- the two side notes, written top to bottom */
   & .hint, & .tc { top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; letter-spacing: .12em; }
@@ -129,6 +148,9 @@ html[data-world="shrine"] {
   /* ---------------------------------------------------------------- a tall window: the posts leave it, so the name is set on the page, and the two blocks stack */
   & body.tall .logo { font-family: var(--display); font-weight: 800; font-size: max(20px, 2vw); letter-spacing: .04em; text-transform: uppercase; }
   & body.tall .hint { display: none; }
+  & body.tall .cuts { top: calc(1.75vw + max(20px, 2vw) + 16px); right: var(--m); display: flex; flex-wrap: wrap; align-items: baseline; gap: .25em .9em; white-space: nowrap; }      /* on a phone the line drops under the heading */
+  & body.tall .cuts h2 { font-size: 1.3em; }
+  & body.tall .cuts p { margin: 0; }
   & body.tall .ui::before { background: linear-gradient(rgba(var(--night), .6), rgba(var(--night), 0) 90px), linear-gradient(0deg, rgba(var(--night), .9), rgba(var(--night), .55) 22vh, rgba(var(--night), 0) 44vh); }
   & body.tall .foot { inset: auto var(--m) 22px; display: grid; gap: 1.5em; }
   & body.tall .foot > * { position: static; max-width: 27em; }
@@ -144,7 +166,9 @@ html[data-world="shrine"] {
     & body.tall .foot { inset: auto calc(var(--m) + 26px) 12px var(--m); }      /* clear of the travelling page's cue, which stands on the right edge */
     & .more { margin-top: .5em; } & .more a { padding: .8em 0 .5em; }          /* room for a thumb */
     & body.tall .logo { font-size: 18px; }
+    & body.tall .cuts { top: 46px; }
     & .player { display: none; }                               /* a narrow window that is not a phone's band: no room */
+    & .focus span { white-space: pre; line-height: 1.5; }      /* an edit brought up close: its line is two here, its name and how to put it back (world.js) */
 
     /* A phone held upright (his ask, 2026-12-03: like a wide video on TikTok): the picture keeps its wide shape and lies
        across the page as a band (world.js, V; it gives --band-top and --band-bottom, the band's two edges). The band
