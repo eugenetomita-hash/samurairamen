@@ -438,31 +438,46 @@ addEventListener("keydown", (e) => {
 /* ------------------------------------------------------------------ the brush: the pointer leaves a stroke of the tower's gold, which dries away */
 // His ask (2026-12-03): wherever the pointer moves it leaves a paint trail that fades. (The pointer itself is a small
 // gold dot, theme.css: he had a paintbrush drawn first and did not like it.)
-// A stroke is one ribbon, drawn over the finished picture by the same renderer. Across it lie the brush's bristles (a
-// small map made once, below): each carries its own amount of paint and its own gold, so the stroke has streaks. A
-// slow hand lays a wide, full stroke; a fast one a thin, dry one, where only the fullest bristles leave a mark. As a
-// stroke ages it dries the same way, breaking into streaks while it fades, oldest end first. Only a mouse or pen
-// paints (a finger swipes to travel), and nothing is painted for someone who asked for less motion.
-const PAINT = { life: 1.6, wide: 28, thin: 12, fast: 2.6, ease: 30, rest: .28, jump: 300, step: 3, grain: 380, max: 6000 };
+// His second ask (2026-12-10): "can we make it more paintbrushy? ... Right now, it kind of looks like bottled-up
+// cheese." The first stroke had round ends, a few fat even bands, clean sides, and it shrank as it faded. Of three
+// mock-ups he picked this one, "Number two": thick oil paint from a flat brush.
+// A stroke is one ribbon, drawn over the finished picture by the same renderer. Across it lie the brush's bristles in
+// clumps (a small map made once, below): each carries its own amount of paint and its own gold, and a few carry almost
+// none, so the stroke has streaks and the lines a brush leaves. Its ridges catch light from the upper left. Both ends
+// are ragged, not round: each bristle is set down and lifted at its own place. A slow hand lays a wide, full stroke;
+// a fast one a narrower, drier one, where only the fullest bristles leave a mark, and a long stroke runs a little
+// dry. As a stroke ages it keeps its width and dries the same way, breaking into streaks while it fades, oldest end
+// first. Only a mouse or pen paints (a finger swipes to travel), and nothing is painted for someone who asked for
+// less motion.
+const PAINT = { life: 1.6, wide: 32, thin: 22, fast: 2.6, ease: 30, rest: .28, jump: 300, step: 3, grain: 380, max: 6000,
+  hairs: 15, gaps: .12, cut: [.10, .66], soft: .10, ridge: 3.4, capA: 9, capZ: 6, dry: { speed: .4, run: .12, over: 900, age: .8 } };
 // seconds a stroke lasts; its width in px under a slow hand and under a fast one; px per ms that counts as fast; px of
 // travel over which the width follows the speed; seconds of stillness, or px in one move, that end a stroke; least px
-// between its points; px of stroke per turn of the bristle map; most points drawn at once
+// between its points; px of stroke per turn of the bristle map; most points drawn at once.
+// The brush: how many clumps of bristles; the share of them that carry almost no paint; how much paint a bristle
+// needs to leave a mark, wet and dry; how soft that edge is; how strongly the ridges are lit; px of ragged start and
+// of ragged end; what dries it: a quick hand, px of stroke over which it runs dry (and by how much), and age
 function bristleMap() {
-  // across (x) the brush's bristles, along (y) one turn of the stroke; red = how much paint, green = which gold
-  const W = 64, H = 256, c = document.createElement("canvas"); c.width = W; c.height = H;
+  // across (x) the brush's bristles in clumps, along (y) one turn of the stroke; red = how much paint, green = which
+  // gold, blue = where this bristle starts and stops at the stroke's two ends
+  const W = 128, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d"), img = g.createImageData(W, H), d = img.data;
-  let seed = 20261203; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  let seed = 20261210; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const hairs = []; let sum = 0;
-  for (let i = 0; i < 9; i++) { const wide = .55 + rnd() * 1.1; hairs.push({ from: sum, wide, load: .58 + rnd() * .42, tint: rnd(), p1: rnd() * 6.2832, p2: rnd() * 6.2832, f1: 1 + Math.floor(rnd() * 2), f2: 3 + Math.floor(rnd() * 4) }); sum += wide; }
+  for (let i = 0; i < PAINT.hairs; i++) {
+    const wide = .35 + Math.pow(rnd(), 1.6) * 1.7, thin = rnd() < PAINT.gaps;      // a few bristles carry almost nothing: the lines a brush leaves
+    hairs.push({ from: sum, wide, load: thin ? .16 + rnd() * .2 : .6 + rnd() * .4, tint: rnd(), stop: rnd(), p: [rnd() * 6.2832, rnd() * 6.2832, rnd() * 6.2832], f: [1 + Math.floor(rnd() * 2), 3 + Math.floor(rnd() * 5), 9 + Math.floor(rnd() * 12)] });
+    sum += wide;
+  }
   for (let y = 0; y < H; y++) {
     const v = y / H * 6.2832;
     for (let x = 0; x < W; x++) {
       const u = (x + .5) / W, h = hairs.findLast((k) => k.from <= u * sum), within = (u * sum - h.from) / h.wide;
-      const drift = .5 + .5 * (.62 * Math.sin(v * h.f1 + h.p1) + .38 * Math.sin(v * h.f2 + h.p2));      // the bristle's paint comes and goes along the stroke
-      const full = .32 + .68 * Math.pow(Math.sin(within * Math.PI), .7);                                     // fullest along its middle, thin between two bristles
-      const edge = .4 + .6 * clamp(Math.min(u, 1 - u) / .1);                                               // less at the brush's sides
+      const drift = .5 + .5 * (.5 * Math.sin(v * h.f[0] + h.p[0]) + .3 * Math.sin(v * h.f[1] + h.p[1]) + .2 * Math.sin(v * h.f[2] + h.p[2]));      // its paint comes and goes: long streaks, short breaks
+      const full = .5 + .5 * Math.pow(Math.sin(within * Math.PI), .8);                                       // fullest along its middle, thin between two bristles
+      const edge = .3 + .7 * clamp(Math.min(u, 1 - u) / .13);                                               // the outer bristles splay and carry less
       const i = (y * W + x) * 4;
-      d[i] = 255 * h.load * (.45 + .55 * drift) * full * edge; d[i + 1] = 255 * clamp(h.tint * .75 + drift * .25); d[i + 2] = 0; d[i + 3] = 255;
+      d[i] = 255 * clamp(h.load * (.38 + .62 * drift) * full * edge + (rnd() - .5) * .07); d[i + 1] = 255 * clamp(h.tint * .7 + drift * .3); d[i + 2] = 255 * h.stop; d[i + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);
@@ -477,21 +492,28 @@ for (const [name, at] of [["position", pPos], ["uv", pUv], ["ink", pInk]]) { at.
   paintGeo.setIndex(new THREE.BufferAttribute(ix, 1)); paintGeo.setDrawRange(0, 0);
 }
 const paintMat = new THREE.ShaderMaterial({
-  uniforms: { map: { value: bristleMap() }, gold: { value: new THREE.Color("#ffc45c") }, pale: { value: new THREE.Color("#fff0cf") }, deep: { value: new THREE.Color("#c4761a") } },
+  uniforms: { map: { value: bristleMap() }, gold: { value: new THREE.Color("#ffc45c") }, pale: { value: new THREE.Color("#fff0cf") }, deep: { value: new THREE.Color("#c4761a") },
+    cut: { value: new THREE.Vector2(...PAINT.cut) }, soft: { value: PAINT.soft }, ridge: { value: PAINT.ridge } },
   vertexShader: `
-    attribute vec3 ink;      // how much is left (it fades with age), how dry it is (speed and age), how far into a round end
+    attribute vec3 ink;      // how much is left (it fades with age), how dry it is (speed, length and age), how far into a ragged end
     varying vec2 vUv; varying vec3 vInk;
     void main() { vUv = uv; vInk = ink; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
   fragmentShader: `
-    uniform sampler2D map; uniform vec3 gold; uniform vec3 pale; uniform vec3 deep;
+    uniform sampler2D map; uniform vec3 gold; uniform vec3 pale; uniform vec3 deep; uniform vec2 cut; uniform float soft; uniform float ridge;
     varying vec2 vUv; varying vec3 vInk;
     void main() {
-      float across = vUv.x * 2. - 1.;
-      float body = 1. - smoothstep(.9, 1., across * across + vInk.z * vInk.z);      // round at its ends; its sides are as ragged as the outer bristles
       vec4 hair = texture2D(map, vUv);
-      float cut = mix(.15, .62, vInk.y);                                             // the drier, the fewer bristles leave a mark
-      vec3 c = mix(deep, gold, smoothstep(.1, .45, hair.g)); c = mix(c, pale, smoothstep(.62, .95, hair.g));
-      gl_FragColor = vec4(c, smoothstep(cut, cut + .14, hair.r) * body * vInk.x);
+      float side = 1. - smoothstep(.86, 1., abs(vUv.x * 2. - 1.));
+      float stop = .12 + .88 * hair.b;                                                 // each bristle begins and ends at its own place: a ragged end, not a round one
+      float body = 1. - smoothstep(stop - .16, stop, vInk.z);
+      float at = mix(cut.x, cut.y, vInk.y);                                            // the drier, the fewer bristles leave a mark
+      float a = smoothstep(at, at + soft, hair.r) * body * side;
+      float thick = smoothstep(at, at + .45, hair.r);
+      float tone = hair.g * .6 + thick * .4;
+      vec3 c = mix(deep, gold, smoothstep(.12, .46, tone)); c = mix(c, pale, smoothstep(.66, .96, tone));
+      float lit = clamp((dFdx(hair.r) - dFdy(hair.r)) * ridge, -1., 1.);              // thick paint: a ridge is lit on its upper left flank and dark on the other
+      c = mix(c, pale, max(lit, 0.) * .8) * (1. - .42 * max(-lit, 0.));
+      gl_FragColor = vec4(c, a * mix(.82, 1., thick) * vInk.x);
       #include <colorspace_fragment>
     }`,
   transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
@@ -524,22 +546,26 @@ function paintDraw(now) {
   if (!strokes.length) { if (paintGeo.drawRange.count) paintGeo.setDrawRange(0, 0); return false; }
   for (const s of strokes) { let gone = 0; while (gone < s.length - 1 && now - s[gone + 1].t > PAINT.life) gone++; if (gone) s.splice(0, gone); }
   strokes = strokes.filter((s) => now - s[s.length - 1].t <= PAINT.life);
-  const P = pPos.array, U = pUv.array, K = pInk.array; let n = 0, hw = 0, ink = 0, dry = 0;
+  const P = pPos.array, U = pUv.array, K = pInk.array, A = PAINT.capA, Z = PAINT.capZ, D = PAINT.dry; let n = 0, hw = 0, ink = 0, dry = 0;
   const pair = (x, y, nx, ny, v, a, e) => {
     let i = n * 6; P[i] = x - nx * hw; P[i + 1] = y - ny * hw; P[i + 2] = 0; P[i + 3] = x + nx * hw; P[i + 4] = y + ny * hw; P[i + 5] = 0;
     K[i] = K[i + 3] = a; K[i + 1] = K[i + 4] = dry; K[i + 2] = K[i + 5] = e;
     i = n * 4; U[i] = 0; U[i + 2] = 1; U[i + 1] = U[i + 3] = v / PAINT.grain; n++;
   };
-  const read = (p) => { const k = clamp(1 - (now - p.t) / PAINT.life); hw = p.w * (.66 + .34 * k) / 2; ink = smooth(k / .65); dry = clamp((PAINT.wide - p.w) / (PAINT.wide - PAINT.thin) * .42 + Math.pow(1 - k, 1.5) * .8); };
   for (const s of strokes) {
     if (s.length < 2 || n + s.length + 4 > PAINT.max) continue;
-    const a = s[0], z = s[s.length - 1];
+    const a = s[0], z = s[s.length - 1], from = s.from === undefined ? (s.from = a.d) : s.from;      // where the stroke began, kept after its oldest end has dried away
+    const read = (p) => {
+      const k = clamp(1 - (now - p.t) / PAINT.life);
+      hw = p.w / 2; ink = smooth(k / .5);      // it keeps its width as it dries
+      dry = clamp(D.speed * (PAINT.wide - p.w) / (PAINT.wide - PAINT.thin) + D.run * clamp((p.d - from) / D.over) + Math.pow(1 - k, 1.5) * D.age);      // a quick hand, a brush running out, and age
+    };
     read(a);
-    pair(a.x - a.ny * hw, a.y + a.nx * hw, a.nx, a.ny, a.d - hw, 0, 1);        // nothing between the stroke before and this one
-    pair(a.x - a.ny * hw, a.y + a.nx * hw, a.nx, a.ny, a.d - hw, ink, 1);      // its round start
+    pair(a.x - a.ny * A, a.y + a.nx * A, a.nx, a.ny, a.d - A, 0, 1);        // nothing between the stroke before and this one
+    pair(a.x - a.ny * A, a.y + a.nx * A, a.nx, a.ny, a.d - A, ink, 1);      // where the bristles were set down, each a little further than the next
     for (const p of s) { read(p); pair(p.x, p.y, p.nx, p.ny, p.d, ink, 0); }
-    pair(z.x + z.ny * hw, z.y - z.nx * hw, z.nx, z.ny, z.d + hw, ink, 1);      // its round end, under the pointer
-    pair(z.x + z.ny * hw, z.y - z.nx * hw, z.nx, z.ny, z.d + hw, 0, 1);
+    pair(z.x + z.ny * Z, z.y - z.nx * Z, z.nx, z.ny, z.d + Z, ink, 1);      // the brush's own edge, under the pointer
+    pair(z.x + z.ny * Z, z.y - z.nx * Z, z.nx, z.ny, z.d + Z, 0, 1);
   }
   paintGeo.setDrawRange(0, Math.max(0, n - 1) * 6);
   if (n) { pPos.clearUpdateRanges(); pPos.addUpdateRange(0, n * 6); pPos.needsUpdate = true; pUv.clearUpdateRanges(); pUv.addUpdateRange(0, n * 4); pUv.needsUpdate = true; pInk.clearUpdateRanges(); pInk.addUpdateRange(0, n * 6); pInk.needsUpdate = true; }
